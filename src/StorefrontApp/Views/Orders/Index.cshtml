@@ -1,0 +1,124 @@
+@using StorefrontApp.Models
+@model StorefrontApp.Models.OrdersInboxViewModel
+@{
+    ViewData["Title"] = "Orders & Customer Messages";
+    ViewBag.CartCount = Model.CartCount;
+}
+
+<div class="bg-white border rounded-2 p-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+        <h1 class="h4 fw-bold mb-0">My Orders &amp; Messages</h1>
+        <div class="small text-muted">Track deliveries across India, review purchases, and view Seller Care responses.</div>
+    </div>
+    <form method="get" asp-action="Index" class="d-flex gap-2">
+        <input type="email" name="email" value="@Model.FilterEmail" class="form-control form-control-sm" placeholder="Filter by your email..." style="min-width: 240px;" />
+        <button type="submit" class="btn btn-dark btn-sm">Lookup</button>
+        @if (!string.IsNullOrWhiteSpace(Model.FilterEmail))
+        {
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Show All</a>
+        }
+    </form>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <h5 class="fw-bold small text-uppercase text-muted mb-2">Orders (@Model.Orders.Count)</h5>
+        @if (Model.Orders.Count == 0)
+        {
+            <div class="bg-white border rounded-2 p-5 text-center text-muted">No orders placed yet.</div>
+        }
+        else
+        {
+            @foreach (var o in Model.Orders)
+            {
+                var isDelivered = o.Status == "Delivered";
+                var isShipped = isDelivered || o.Status == "Shipped";
+                <div class="bg-white border rounded-2 mb-3 overflow-hidden">
+                    <div class="bg-light border-bottom px-3 py-2 d-flex flex-wrap justify-content-between gap-2 small">
+                        <div class="d-flex flex-wrap gap-4">
+                            <div><div class="text-muted" style="font-size:0.7rem;">ORDER PLACED</div><strong>@IndianFormat.IstShort(o.CreatedAtUtc)</strong></div>
+                            <div><div class="text-muted" style="font-size:0.7rem;">TOTAL</div><strong>@IndianFormat.Rupee(o.TotalAmount)</strong></div>
+                            <div>
+                                <div class="text-muted" style="font-size:0.7rem;">SHIP TO</div>
+                                <strong>@o.CustomerName (@o.City@(string.IsNullOrWhiteSpace(o.State) ? "" : $", {o.State}") - @o.PostalCode)</strong>
+                            </div>
+                        </div>
+                        <div class="text-end">
+                            <div class="text-muted" style="font-size:0.7rem;">ORDER # @o.Id &middot; @o.PaymentMethod</div>
+                            <span class="badge bg-success-subtle text-success">@o.Status</span>
+                        </div>
+                    </div>
+                    <div class="p-3">
+                        @foreach (var item in o.Items)
+                        {
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 border-bottom">
+                                <div>
+                                    <div class="fw-bold small">@item.ProductName &times; @item.Quantity</div>
+                                    <div class="small text-muted">@IndianFormat.Rupee(item.LineTotal)</div>
+                                </div>
+                                <a asp-controller="Home" asp-action="Product" asp-route-id="@item.ProductId" asp-fragment="write-review"
+                                   class="btn btn-outline-dark btn-sm">
+                                    Write Review
+                                </a>
+                            </div>
+                        }
+                        <div class="order-steps">
+                            <div class="order-step done"><div class="order-step-dot"></div>Ordered</div>
+                            <div class="order-step done"><div class="order-step-dot"></div>Packed</div>
+                            <div class="order-step @(isShipped ? "done" : "")"><div class="order-step-dot"></div>Shipped</div>
+                            <div class="order-step @(isDelivered ? "done" : "")"><div class="order-step-dot"></div>Delivered</div>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+
+    <div class="col-lg-5">
+        <h5 class="fw-bold small text-uppercase text-muted mb-2">Seller Care Messages (@Model.Notifications.Count)</h5>
+        <div class="bg-white border rounded-2 p-3">
+            @if (Model.Notifications.Count == 0)
+            {
+                <div class="text-muted small py-4 text-center">No messages yet.</div>
+            }
+            else
+            {
+                @foreach (var n in Model.Notifications)
+                {
+                    var sClass = n.SentimentLabel switch
+                    {
+                        "Positive" => "sentiment-pill-positive",
+                        "Negative" => "sentiment-pill-negative",
+                        _ => "sentiment-pill-neutral"
+                    };
+                    <div class="border rounded-2 p-3 mb-2 @(n.IsRead ? "bg-white" : "bg-light border-secondary-subtle")">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                            <div class="fw-bold small">@n.Subject</div>
+                            <span class="badge @sClass">@n.SentimentLabel</span>
+                        </div>
+                        <div class="small text-muted mb-1">To: <strong>@n.CustomerName</strong> &middot; @n.ProductName</div>
+                        <p class="small mb-2 text-dark">@n.Message</p>
+                        <div class="d-flex justify-content-between align-items-center">
+                            @if (!string.IsNullOrWhiteSpace(n.CouponCode))
+                            {
+                                <span class="coupon-ticket">Voucher: @n.CouponCode</span>
+                            }
+                            else
+                            {
+                                <span class="small text-muted">@IndianFormat.IstShort(n.CreatedAtUtc)</span>
+                            }
+                            @if (!n.IsRead)
+                            {
+                                <form asp-action="MarkRead" method="post">
+                                    <input type="hidden" name="id" value="@n.Id" />
+                                    <input type="hidden" name="email" value="@Model.FilterEmail" />
+                                    <button type="submit" class="btn btn-outline-dark btn-sm">Mark Read</button>
+                                </form>
+                            }
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>

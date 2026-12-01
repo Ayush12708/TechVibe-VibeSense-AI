@@ -1,0 +1,222 @@
+@using AdminSentimentApp.Models
+@model AdminSentimentApp.Models.SellerFeedbackViewModel
+@{
+    ViewData["Title"] = "Seller Action Center & AI Advisor";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Seller Feedback, AI Advisor &amp; Action Center</h1>
+        <p class="text-muted small mb-0">AI-prioritized root causes, product churn risk scorecard, team ticket workflow, and interactive Gemini strategy Q&amp;A.</p>
+    </div>
+    <form asp-action="GenerateExecutiveReport" method="post">
+        <button type="submit" class="btn btn-primary fw-semibold shadow-sm">✦ Generate Executive Seller Report (Gemini)</button>
+    </form>
+</div>
+
+<!-- Ask Gemini AI Seller Advisor -->
+<div class="card border-0 shadow-sm rounded-4 p-4 mb-4" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #fff;">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <div>
+            <span class="badge bg-info text-dark mb-1">✦ AI SELLER COPILOT</span>
+            <h5 class="fw-bold mb-0">Ask Gemini About Your Reviews, Products &amp; Sales</h5>
+        </div>
+        <div class="d-flex flex-wrap gap-1">
+            <button type="button" class="btn btn-outline-light btn-sm" onclick="setAdvisorQ('What are the top 3 product defects hurting our customer ratings and how do we fix them?')">Top Defects</button>
+            <button type="button" class="btn btn-outline-light btn-sm" onclick="setAdvisorQ('Draft a firm email to our packaging supplier regarding damaged deliveries.')">Supplier Email</button>
+            <button type="button" class="btn btn-outline-light btn-sm" onclick="setAdvisorQ('Which products have the best sentiment and should be featured on our storefront?')">Promo Strategy</button>
+        </div>
+    </div>
+
+    <form asp-action="AskAdvisor" method="post" class="row g-2 mt-1">
+        <div class="col-md-9">
+            <input type="text" name="question" id="advisorQuestionInput"
+                   value="@(Model.AdvisorMessage?.Question ?? "")"
+                   class="form-control"
+                   placeholder="Ask anything grounded in your live storefront reviews, orders & stock..." required />
+        </div>
+        <div class="col-md-3 d-grid">
+            <button type="submit" class="btn btn-warning text-dark fw-bold">Ask AI Advisor →</button>
+        </div>
+    </form>
+
+    @if (Model.AdvisorMessage is not null)
+    {
+        <div class="mt-3 p-3 rounded-3 bg-white bg-opacity-10 border border-light border-opacity-25 small">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold text-info">Answer (@Model.AdvisorMessage.EngineUsed)</span>
+                <span class="opacity-75">@IndianFormat.IstShort(Model.AdvisorMessage.AskedAtUtc)</span>
+            </div>
+            <div style="white-space: pre-line;">@Model.AdvisorMessage.Answer</div>
+        </div>
+    }
+</div>
+
+@if (Model.ExecutiveReport is not null)
+{
+    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4 bg-white border-start border-4 border-primary">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="badge bg-primary-subtle text-primary">AI Executive Digest &middot; @Model.ExecutiveReport.EngineUsed</span>
+            <span class="small text-muted">@IndianFormat.IstShort(Model.ExecutiveReport.GeneratedAtUtc)</span>
+        </div>
+        <h4 class="fw-bold mb-3">@Model.ExecutiveReport.Headline</h4>
+        <div class="row g-3 small">
+            <div class="col-md-4">
+                <div class="fw-bold text-success mb-1">Top Strengths</div>
+                <ul class="mb-0 ps-3">
+                    @foreach (var s in Model.ExecutiveReport.Strengths) { <li>@s</li> }
+                </ul>
+            </div>
+            <div class="col-md-4">
+                <div class="fw-bold text-danger mb-1">Risks &amp; Complaints</div>
+                <ul class="mb-0 ps-3">
+                    @foreach (var r in Model.ExecutiveReport.RisksAndComplaints) { <li>@r</li> }
+                </ul>
+            </div>
+            <div class="col-md-4">
+                <div class="fw-bold text-primary mb-1">Strategic Recommendations</div>
+                <ul class="mb-0 ps-3">
+                    @foreach (var rec in Model.ExecutiveReport.StrategicRecommendations) { <li>@rec</li> }
+                </ul>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Product Sentiment Scorecard -->
+<div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+    <h5 class="fw-bold mb-3">Product Sentiment &amp; Churn Risk Scorecard</h5>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>Product</th>
+                    <th>Reviews</th>
+                    <th>Avg Rating</th>
+                    <th>Avg Sentiment</th>
+                    <th>Positive / Negative</th>
+                    <th>Churn Risk</th>
+                    <th>Dominant Topic</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var ph in Model.ProductHealth)
+                {
+                    var riskCls = ph.ChurnRisk switch
+                    {
+                        "High" => "bg-danger-subtle text-danger",
+                        "Moderate" => "bg-warning-subtle text-warning-emphasis",
+                        _ => "bg-success-subtle text-success"
+                    };
+                    <tr>
+                        <td class="fw-bold">@ph.ProductName</td>
+                        <td>@ph.ReviewCount</td>
+                        <td>@ph.AverageRating.ToString("0.0") ★</td>
+                        <td class="fw-bold @(ph.AverageSentimentScore >= 0.2 ? "text-success" : ph.AverageSentimentScore < 0 ? "text-danger" : "text-warning-emphasis")">
+                            @ph.AverageSentimentScore.ToString("+0.00;-0.00;0.00")
+                        </td>
+                        <td><span class="text-success fw-semibold">@ph.PositiveCount</span> / <span class="text-danger fw-semibold">@ph.NegativeCount</span></td>
+                        <td><span class="badge @riskCls">@ph.ChurnRisk</span></td>
+                        <td><span class="badge bg-light text-dark border">#@ph.DominantTopic</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-action="Index" class="btn btn-sm @(string.IsNullOrEmpty(Model.StatusFilter) ? "btn-dark" : "btn-outline-dark")">All Tickets</a>
+        <a asp-action="Index" asp-route-status="Open" class="btn btn-sm @(Model.StatusFilter == "Open" ? "btn-danger" : "btn-outline-danger")">Open</a>
+        <a asp-action="Index" asp-route-status="In Progress" class="btn btn-sm @(Model.StatusFilter == "In Progress" ? "btn-info text-dark" : "btn-outline-info")">In Progress</a>
+        <a asp-action="Index" asp-route-status="Resolved" class="btn btn-sm @(Model.StatusFilter == "Resolved" ? "btn-success" : "btn-outline-success")">Resolved</a>
+    </div>
+    <div class="d-flex flex-wrap gap-1 small">
+        @{
+            var teams = new[] { "QA Engineering", "Logistics & Packaging", "Software / Firmware", "Customer Success", "Merchandising" };
+        }
+        @foreach (var tm in teams)
+        {
+            var activeTm = Model.TeamFilter == tm;
+            <a asp-action="Index" asp-route-status="@Model.StatusFilter" asp-route-team="@(activeTm ? null : tm)"
+               class="badge text-decoration-none @(activeTm ? "bg-primary text-white" : "bg-white text-dark border")">@tm</a>
+        }
+    </div>
+</div>
+
+<div class="row g-3">
+    @foreach (var item in Model.Items)
+    {
+        var pBadge = item.Priority switch
+        {
+            "Critical" => "priority-critical",
+            "High" => "priority-high",
+            "Medium" => "priority-medium",
+            _ => "priority-low"
+        };
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <div class="d-flex flex-wrap gap-1">
+                        <span class="badge @pBadge">@item.Priority</span>
+                        <span class="badge bg-light text-dark border">@item.Category</span>
+                        <span class="badge bg-primary-subtle text-primary">@item.AssignedTeam</span>
+                        <span class="badge @(item.Status == "Resolved" ? "bg-success" : item.Status == "In Progress" ? "bg-info text-dark" : "bg-secondary")">@item.Status</span>
+                    </div>
+                    <span class="small text-muted">@item.Id</span>
+                </div>
+                <h6 class="fw-bold mb-1">@item.ProductName</h6>
+                <div class="small fw-semibold text-dark mb-2">@item.Title</div>
+                <p class="small mb-1"><strong>AI Insight:</strong> @item.Summary</p>
+                <p class="small text-muted mb-2"><strong>Root Cause:</strong> @item.RootCause</p>
+                <ul class="small mb-3">
+                    @foreach (var act in item.RecommendedActions) { <li>@act</li> }
+                </ul>
+
+                <form asp-action="UpdateStatus" method="post" class="mt-auto pt-2 border-top row g-2 align-items-center">
+                    <input type="hidden" name="id" value="@item.Id" />
+                    <div class="col-sm-3">
+                        <select name="status" class="form-select form-select-sm">
+                            <option value="Open" selected="@(item.Status == "Open")">Open</option>
+                            <option value="In Progress" selected="@(item.Status == "In Progress")">In Progress</option>
+                            <option value="Resolved" selected="@(item.Status == "Resolved")">Resolved</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-3">
+                        <select name="assignedTeam" class="form-select form-select-sm">
+                            <option value="QA Engineering" selected="@(item.AssignedTeam == "QA Engineering")">QA Eng</option>
+                            <option value="Logistics & Packaging" selected="@(item.AssignedTeam == "Logistics & Packaging")">Logistics</option>
+                            <option value="Software / Firmware" selected="@(item.AssignedTeam == "Software / Firmware")">Software</option>
+                            <option value="Customer Success" selected="@(item.AssignedTeam == "Customer Success")">Support</option>
+                            <option value="Merchandising" selected="@(item.AssignedTeam == "Merchandising")">Merchandising</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-4">
+                        <input type="text" name="sellerNotes" value="@item.SellerNotes" class="form-control form-control-sm" placeholder="Resolution note..." />
+                    </div>
+                    <div class="col-sm-2 d-grid">
+                        <button type="submit" class="btn btn-dark btn-sm">Save</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    }
+    @if (Model.Items.Count == 0)
+    {
+        <div class="col-12">
+            <div class="card border-0 shadow-sm rounded-4 p-5 text-center text-muted">
+                No seller feedback tickets match this filter.
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+<script>
+function setAdvisorQ(q) {
+    document.getElementById('advisorQuestionInput').value = q;
+}
+</script>
+}

@@ -1,0 +1,70 @@
+@using AdminSentimentApp.Models
+@model List<AdminSentimentApp.Models.CustomerDispatchLog>
+@{
+    ViewData["Title"] = "Customer Feedback Outbox";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Automated Customer Feedback Outbox</h1>
+        <p class="text-muted small mb-0">
+            Every review analyzed by Gemini generates a personalized response published back to TechVibe &amp; the customer's Messages inbox.
+        </p>
+    </div>
+    <span class="badge bg-primary-subtle text-primary px-3 py-2">@Model.Count Messages Dispatched</span>
+</div>
+
+<div class="row g-4">
+    @foreach (var d in Model)
+    {
+        var sClass = d.SentimentLabel switch
+        {
+            "Positive" => "sentiment-pos",
+            "Negative" => "sentiment-neg",
+            _ => "sentiment-neu"
+        };
+        <div class="col-lg-6">
+            <div class="email-preview-card shadow-sm h-100 d-flex flex-column">
+                <div class="email-preview-header p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-bold small text-dark">@d.Subject</span>
+                        <span class="badge @(d.PublishedToStorefront ? "bg-success-subtle text-success" : "bg-warning-subtle text-warning-emphasis")">
+                            @(d.PublishedToStorefront ? "✓ Published Live" : "Pending")
+                        </span>
+                    </div>
+                    <div class="small text-muted">
+                        <strong>From:</strong> TechVibe Seller Care &middot;
+                        <strong>To:</strong> @d.CustomerName (&lt;@d.CustomerEmail&gt;)
+                    </div>
+                    <div class="small text-muted">
+                        <strong>Product:</strong> @d.ProductName &middot; @IndianFormat.IstShort(d.DispatchedAtUtc)
+                    </div>
+                </div>
+                <div class="p-3 flex-grow-1 d-flex flex-column justify-content-between">
+                    <p class="small text-dark mb-3">@d.Message</p>
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                        <div>
+                            <span class="badge @sClass">@d.SentimentLabel</span>
+                            <span class="badge bg-light text-dark border ms-1">@d.DeliveryChannel</span>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(d.CouponCode))
+                        {
+                            <button type="button" class="btn btn-outline-primary btn-sm fw-bold"
+                                    onclick="navigator.clipboard?.writeText('@d.CouponCode'); this.textContent='Copied @d.CouponCode ✓';">
+                                🎁 Coupon: @d.CouponCode
+                            </button>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    @if (Model.Count == 0)
+    {
+        <div class="col-12">
+            <div class="card border-0 shadow-sm rounded-4 p-5 text-center text-muted">
+                No automated customer messages dispatched yet.
+            </div>
+        </div>
+    }
+</div>

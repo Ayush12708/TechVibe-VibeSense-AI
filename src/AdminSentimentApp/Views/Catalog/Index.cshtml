@@ -1,0 +1,228 @@
+@using AdminSentimentApp.Models
+@model AdminSentimentApp.Models.CatalogManagementViewModel
+@{
+    ViewData["Title"] = "Storefront Catalog & Orders Console";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Seller Catalog, Inventory &amp; Live Orders (INR)</h1>
+        <p class="text-muted small mb-0">Manage products sold on TechVibe, restock SKUs, and update Pan-India order fulfillment status.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <form asp-action="SyncRealCatalog" method="post">
+            <button type="submit" class="btn btn-outline-primary fw-semibold">🌐 Sync Live DummyJSON Catalog</button>
+        </form>
+        <button type="button" class="btn btn-primary fw-semibold" data-bs-toggle="modal" data-bs-target="#addProductModal">+ Add / Edit Product</button>
+    </div>
+</div>
+
+@if (!Model.StorefrontConnected)
+{
+    <div class="alert alert-danger border-0 rounded-4 shadow-sm">
+        StorefrontApp is currently unreachable. Ensure StorefrontApp is running on the configured URL in Settings.
+    </div>
+}
+else
+{
+    @if (Model.Stats is not null)
+    {
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="kpi-card p-3 shadow-sm">
+                    <div class="small text-muted">Total Products</div>
+                    <div class="h4 fw-bold mb-0">@Model.Stats.TotalProducts</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="kpi-card p-3 shadow-sm">
+                    <div class="small text-muted">Low Stock SKUs (≤10)</div>
+                    <div class="h4 fw-bold @(Model.Stats.LowStockCount > 0 ? "text-danger" : "text-success") mb-0">@Model.Stats.LowStockCount</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="kpi-card p-3 shadow-sm">
+                    <div class="small text-muted">Total Orders</div>
+                    <div class="h4 fw-bold mb-0">@Model.Stats.TotalOrders</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="kpi-card p-3 shadow-sm">
+                    <div class="small text-muted">Gross Revenue (INR)</div>
+                    <div class="h4 fw-bold text-success mb-0">@IndianFormat.Rupee(Model.Stats.TotalRevenue)</div>
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- Products Inventory Table -->
+    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+        <h5 class="fw-bold mb-3">Live Storefront Products (@Model.Products.Count)</h5>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle small mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Product</th>
+                        <th>Category / Brand</th>
+                        <th>Price</th>
+                        <th>Stock</th>
+                        <th>Rating &amp; Reviews</th>
+                        <th>Sales</th>
+                        <th>Quick Restock</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in Model.Products)
+                    {
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    @if (!string.IsNullOrWhiteSpace(p.ImageUrl))
+                                    {
+                                        <img src="@p.ImageUrl" alt="@p.Name" style="width:36px;height:36px;object-fit:contain;" class="border rounded p-1 bg-white" />
+                                    }
+                                    <div>
+                                        <div class="fw-bold">@p.Name</div>
+                                        <div class="text-muted">SKU: @p.Sku &middot; @(p.ExternalSource ?? "Catalog")</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>@p.Category <div class="text-muted">@p.Brand</div></td>
+                            <td class="fw-bold">@IndianFormat.Rupee(p.Price)</td>
+                            <td>
+                                <span class="badge @(p.StockQuantity <= 10 ? "bg-danger-subtle text-danger" : "bg-success-subtle text-success")">
+                                    @p.StockQuantity units
+                                </span>
+                            </td>
+                            <td>@p.AverageRating.ToString("0.0") ★ (@p.ReviewCount)</td>
+                            <td>@p.UnitsSold sold <div class="text-muted">@IndianFormat.Rupee(p.Revenue)</div></td>
+                            <td>
+                                <form asp-action="UpsertProduct" method="post" class="d-flex gap-1">
+                                    <input type="hidden" name="id" value="@p.Id" />
+                                    <input type="hidden" name="name" value="@p.Name" />
+                                    <input type="hidden" name="brand" value="@p.Brand" />
+                                    <input type="hidden" name="category" value="@p.Category" />
+                                    <input type="hidden" name="price" value="@p.Price" />
+                                    <input type="hidden" name="shortDescription" value="@p.Name" />
+                                    <input type="number" name="stockQuantity" value="@(p.StockQuantity + 20)" min="0" class="form-control form-control-sm" style="width: 72px;" />
+                                    <button type="submit" class="btn btn-outline-dark btn-sm">Update</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Live Customer Orders -->
+    <div class="card border-0 shadow-sm rounded-4 p-4">
+        <h5 class="fw-bold mb-3">Live Storefront Orders (@Model.Orders.Count)</h5>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle small mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Order ID</th>
+                        <th>Customer</th>
+                        <th>Items</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                        <th>Fulfillment Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var o in Model.Orders)
+                    {
+                        <tr>
+                            <td class="fw-bold">@o.Id <div class="text-muted fw-normal">@IndianFormat.IstShort(o.CreatedAtUtc)</div></td>
+                            <td>
+                                @o.CustomerName
+                                <div class="text-muted">@o.CustomerEmail @(!string.IsNullOrWhiteSpace(o.PhoneNumber) ? $"· {o.PhoneNumber}" : "")</div>
+                                <div class="text-muted">@o.City@(!string.IsNullOrWhiteSpace(o.State) ? $", {o.State}" : "") - @o.PostalCode</div>
+                            </td>
+                            <td>
+                                @foreach (var it in o.Items)
+                                {
+                                    <div>@it.ProductName &times; @it.Quantity</div>
+                                }
+                            </td>
+                            <td class="fw-bold">@IndianFormat.Rupee(o.TotalAmount)<div class="text-muted fw-normal">@o.PaymentMethod</div></td>
+                            <td>
+                                <span class="badge @(o.Status == "Delivered" ? "bg-success" : o.Status == "Shipped" ? "bg-info text-dark" : "bg-warning text-dark")">
+                                    @o.Status
+                                </span>
+                            </td>
+                            <td>
+                                <form asp-action="UpdateOrderStatus" method="post" class="d-flex gap-1">
+                                    <input type="hidden" name="orderId" value="@o.Id" />
+                                    <select name="status" class="form-select form-select-sm" style="width: 130px;">
+                                        <option value="Confirmed" selected="@(o.Status == "Confirmed")">Confirmed</option>
+                                        <option value="Packed" selected="@(o.Status == "Packed")">Packed</option>
+                                        <option value="Shipped" selected="@(o.Status == "Shipped")">Shipped</option>
+                                        <option value="Delivered" selected="@(o.Status == "Delivered")">Delivered</option>
+                                    </select>
+                                    <button type="submit" class="btn btn-dark btn-sm">Save</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+<!-- Add Product Modal -->
+<div class="modal fade" id="addProductModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">Publish New Product to Storefront</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form asp-action="UpsertProduct" method="post">
+                <div class="modal-body p-4">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Product Name</label>
+                        <input type="text" name="name" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Brand</label>
+                            <input type="text" name="brand" class="form-control form-control-sm" value="NovaGear" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Category</label>
+                            <input type="text" name="category" class="form-control form-control-sm" value="Audio & Tech" required />
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">Price (₹)</label>
+                            <input type="number" step="1" name="price" class="form-control form-control-sm" value="1999" required />
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">MRP (₹)</label>
+                            <input type="number" step="1" name="originalPrice" class="form-control form-control-sm" value="2499" />
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">Stock Qty</label>
+                            <input type="number" name="stockQuantity" class="form-control form-control-sm" value="30" required />
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Image URL (Optional)</label>
+                        <input type="url" name="imageUrl" class="form-control form-control-sm" placeholder="https://..." />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Short Description</label>
+                        <textarea name="shortDescription" rows="2" class="form-control form-control-sm" required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary fw-semibold">Publish Live to Storefront</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+*.user
+src/*/Data/*.json
+src/*/Data/*.tmp
+*.log
+.DS_Store
+.tools/
+.local/

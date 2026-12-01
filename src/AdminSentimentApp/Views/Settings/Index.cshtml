@@ -1,0 +1,109 @@
+@model AdminSentimentApp.Models.AnalyzerSettings
+@{
+    ViewData["Title"] = "Gemini & Sync Settings";
+    var hasKey = !string.IsNullOrWhiteSpace(Model.GeminiApiKey);
+    var maskedKey = hasKey && Model.GeminiApiKey.Length > 8
+        ? $"{Model.GeminiApiKey[..4]}••••••••{Model.GeminiApiKey[^4..]}"
+        : (hasKey ? "••••••••" : "Not configured");
+}
+
+<div class="mb-4">
+    <h1 class="h3 fw-bold mb-1">Gemini AI &amp; Storefront Integration Settings</h1>
+    <p class="text-muted small mb-0">Connect your Google Gemini API key, configure auto-polling from the TechVibe Buyer Website API, and test connectivity.</p>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm rounded-4 p-4">
+            <form asp-action="Save" method="post">
+                <h5 class="fw-bold mb-3">Google Gemini Configuration</h5>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Current Gemini API Key Status</label>
+                    <div class="form-control form-control-sm bg-light">@maskedKey</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Set / Replace Gemini API Key (leave blank to keep current)</label>
+                    <input type="password" name="newGeminiApiKey" class="form-control" placeholder="AIza..." autocomplete="off" />
+                    <div class="form-text">You can also pass <code>GEMINI_API_KEY</code> as an environment variable at startup.</div>
+                </div>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Gemini Model</label>
+                        @{
+                            var models = ViewBag.AvailableModels as List<string> ?? new List<string> { "gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-4-hydrogen" };
+                            if (!string.IsNullOrWhiteSpace(Model.GeminiModel) && !models.Contains(Model.GeminiModel))
+                            {
+                                models.Insert(0, Model.GeminiModel);
+                            }
+                        }
+                        <select name="GeminiModel" class="form-select">
+                            @foreach (var m in models)
+                            {
+                                <option value="@m" selected="@(Model.GeminiModel == m)">@m</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Customer Reply Brand Voice</label>
+                        <input type="text" name="BrandVoice" value="@Model.BrandVoice" class="form-control" />
+                    </div>
+                </div>
+
+                <h5 class="fw-bold mb-3">Storefront Sync &amp; Automation</h5>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Storefront Internal API Base URL</label>
+                        <input type="url" name="StorefrontBaseUrl" value="@Model.StorefrontBaseUrl" class="form-control" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Storefront Public Browser URL</label>
+                        <input type="url" name="StorefrontPublicUrl" value="@Model.StorefrontPublicUrl" class="form-control" required />
+                    </div>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Shared Store API Key</label>
+                        <input type="text" name="SharedApiKey" value="@Model.SharedApiKey" class="form-control" required />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Auto-Poll Interval (seconds)</label>
+                        <input type="number" name="PollingIntervalSeconds" value="@Model.PollingIntervalSeconds" min="5" max="300" class="form-control" />
+                    </div>
+                </div>
+
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" asp-for="AutoSyncEnabled" id="autoSyncCheck" />
+                    <label class="form-check-label small fw-semibold" for="autoSyncCheck">Enable Automatic Background Fetching &amp; Analysis</label>
+                </div>
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" asp-for="AutoPublishCustomerReply" id="autoPubCheck" />
+                    <label class="form-check-label small fw-semibold" for="autoPubCheck">Automatically Publish Customer Feedback Replies Back to Storefront</label>
+                </div>
+                <div class="form-check form-switch mb-4">
+                    <input class="form-check-input" asp-for="AutoOfferCouponOnNegative" id="autoCouponCheck" />
+                    <label class="form-check-label small fw-semibold" for="autoCouponCheck">Automatically Include CARE15 Goodwill Coupon on Negative Reviews</label>
+                </div>
+
+                <button type="submit" class="btn btn-primary fw-semibold px-4">Save Settings</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4 p-4 mb-3">
+            <h5 class="fw-bold mb-3">Connection Diagnostics</h5>
+            <form asp-action="TestStorefront" method="post" class="d-grid mb-2">
+                <button type="submit" class="btn btn-outline-dark fw-semibold">Test Storefront API Connection</button>
+            </form>
+            <form asp-action="TestGemini" method="post" class="d-grid mb-2">
+                <button type="submit" class="btn btn-outline-primary fw-semibold">Test Live Gemini API Key</button>
+            </form>
+            @if (hasKey)
+            {
+                <form asp-action="ClearGeminiKey" method="post" class="d-grid">
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Clear Gemini Key</button>
+                </form>
+            }
+        </div>
+    </div>
+</div>

@@ -1,0 +1,436 @@
+@using System.Text.Json
+@using AdminSentimentApp.Models
+@model AdminSentimentApp.Models.DashboardViewModel
+@{
+    ViewData["Title"] = "Sentiment Intelligence Dashboard";
+    var total = Math.Max(1, Model.TotalAnalyzed);
+    var posPct = Model.TotalAnalyzed > 0 ? Math.Round(Model.PositiveCount * 100.0 / total, 1) : 0;
+    var neuPct = Model.TotalAnalyzed > 0 ? Math.Round(Model.NeutralCount * 100.0 / total, 1) : 0;
+    var negPct = Model.TotalAnalyzed > 0 ? Math.Max(0, Math.Round(100.0 - posPct - neuPct, 1)) : 0;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Gemini Sentiment &amp; Seller Intelligence Center</h1>
+        <p class="text-muted small mb-0">
+            Real-time sentiment intelligence from TechVibe Buyer Store &amp; live social channels powered by Google Gemini API.
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <span class="badge @(Model.StorefrontConnected ? "bg-success-subtle text-success border border-success-subtle" : "bg-danger-subtle text-danger border border-danger-subtle") px-3 py-2">
+            Storefront: @(Model.StorefrontConnected ? "● Connected" : "● Offline")
+        </span>
+        <div class="form-check form-switch mb-0 ms-2 small">
+            <input class="form-check-input" type="checkbox" id="autoRefreshToggle" />
+            <label class="form-check-label text-muted fw-semibold" for="autoRefreshToggle">Auto-refresh (15s)</label>
+        </div>
+    </div>
+</div>
+
+@if (!Model.GeminiConfigured)
+{
+    <div class="alert alert-warning border-0 shadow-sm rounded-4 d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <strong>Gemini API Key is not configured yet.</strong> @Model.StorefrontPendingCount real review(s) are waiting on the storefront.
+            Add your Google Gemini API key to start live AI analysis and seller feedback generation.
+        </div>
+        <a asp-controller="Settings" asp-action="Index" class="btn btn-dark btn-sm fw-semibold">Configure Gemini API Key</a>
+    </div>
+}
+
+<!-- 6 Executive KPI Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card p-3 shadow-sm h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="small text-muted fw-semibold">Store Revenue (INR)</div>
+                    <div class="h4 fw-bold text-success mt-1 mb-0">@IndianFormat.Rupee(Model.StorefrontRevenue)</div>
+                </div>
+                <div class="kpi-icon bg-success-subtle text-success">💰</div>
+            </div>
+            <div class="small text-muted mt-2">@Model.StorefrontOrdersCount orders &middot; @Model.StorefrontProductsCount SKUs</div>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card p-3 shadow-sm h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="small text-muted fw-semibold">Reviews Analyzed</div>
+                    <div class="h4 fw-bold mt-1 mb-0">@Model.TotalAnalyzed</div>
+                </div>
+                <div class="kpi-icon bg-primary-subtle text-primary">💬</div>
+            </div>
+            <div class="small text-muted mt-2">Pending queue: <strong>@Model.StorefrontPendingCount</strong></div>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card p-3 shadow-sm h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="small text-muted fw-semibold">Net Sentiment</div>
+                    <div class="h4 fw-bold mt-1 mb-0 @(Model.NetSentimentIndex >= 20 ? "text-success" : Model.NetSentimentIndex <= -10 ? "text-danger" : "text-warning-emphasis")">
+                        @Model.NetSentimentIndex.ToString("+0.#;-0.#;0")
+                    </div>
+                </div>
+                <div class="kpi-icon bg-warning-subtle text-warning-emphasis">📈</div>
+            </div>
+            <div class="small text-muted mt-2">Avg score: <strong>@Model.AverageSentimentScore.ToString("+0.00;-0.00;0.00")</strong></div>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card p-3 shadow-sm h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="small text-muted fw-semibold">Avg Star Rating</div>
+                    <div class="h4 fw-bold mt-1 mb-0">@Model.AverageRating.ToString("0.0") <span class="text-warning">★</span></div>
+                </div>
+                <div class="kpi-icon bg-warning-subtle text-warning">⭐</div>
+            </div>
+            <div class="small text-muted mt-2">Verified buyers: <strong>@Model.VerifiedBuyerPercent%</strong></div>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card p-3 shadow-sm h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="small text-muted fw-semibold">Customer Care</div>
+                    <div class="h4 fw-bold text-primary mt-1 mb-0">@Model.CustomerRepliesSent</div>
+                </div>
+                <div class="kpi-icon bg-info-subtle text-info-emphasis">✉️</div>
+            </div>
+            <div class="small text-muted mt-2">Vouchers issued: <strong>@Model.CouponsIssuedCount</strong></div>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card p-3 shadow-sm h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="small text-muted fw-semibold">Seller Alerts</div>
+                    <div class="h4 fw-bold @(Model.CriticalAlerts > 0 ? "text-danger" : "text-dark") mt-1 mb-0">@Model.OpenSellerAlerts</div>
+                </div>
+                <div class="kpi-icon bg-danger-subtle text-danger">🛠️</div>
+            </div>
+            <div class="small text-muted mt-2">Critical/High: <strong>@Model.CriticalAlerts</strong> &middot; Low stock: <strong>@Model.LowStockProductsCount</strong></div>
+        </div>
+    </div>
+</div>
+
+<!-- Row 1 Charts: Sentiment Trend + Sentiment Donut -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h5 class="fw-bold mb-0">Sentiment Velocity &amp; Volume Over Time</h5>
+                    <div class="small text-muted">Positive, Neutral &amp; Negative trend across analyzed dates</div>
+                </div>
+                <a asp-controller="SocialFeed" asp-action="Index" class="btn btn-outline-primary btn-sm">+ Import Social Feed</a>
+            </div>
+            <div style="height: 250px;">
+                <canvas id="trendChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+            <h5 class="fw-bold mb-3">Sentiment Share</h5>
+            <div style="height: 190px;" class="d-flex justify-content-center">
+                <canvas id="donutChart"></canvas>
+            </div>
+            <div class="d-flex justify-content-around small mt-3 pt-2 border-top">
+                <span class="text-success fw-bold">Pos: @posPct%</span>
+                <span class="text-warning-emphasis fw-bold">Neu: @neuPct%</span>
+                <span class="text-danger fw-bold">Neg: @negPct%</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Row 2 Charts: Aspect Sentiment Breakdown + Star Rating Distribution -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+            <h5 class="fw-bold mb-1">AI Aspect-Level Sentiment Breakdown</h5>
+            <p class="small text-muted mb-3">Drivers of customer delight vs. complaints extracted by Gemini</p>
+            <div style="height: 230px;">
+                <canvas id="aspectChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+            <h5 class="fw-bold mb-1">Star Rating Distribution &amp; Source Channels</h5>
+            <p class="small text-muted mb-3">Distribution across 1★–5★ ratings and data origins</p>
+            <div style="height: 185px;">
+                <canvas id="ratingChart"></canvas>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mt-3 pt-2 border-top small">
+                <span class="text-muted fw-semibold">Channels:</span>
+                @foreach (var ch in Model.ChannelCounts)
+                {
+                    <span class="badge bg-light text-dark border">@ch.Key: @ch.Value</span>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Row 3: Topics + Product Sentiment Health -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+            <h5 class="fw-bold mb-2">Top Extracted Topics &amp; Keywords</h5>
+            <p class="small text-muted mb-3">Recurring themes identified across customer &amp; social reviews</p>
+            <div class="d-flex flex-wrap gap-2 mb-4">
+                @foreach (var topic in Model.TopTopics)
+                {
+                    <a asp-controller="Reviews" asp-action="Index" asp-route-q="@topic.Key"
+                       class="badge bg-light text-dark border text-decoration-none px-3 py-2 fs-6 fw-normal">
+                        #@topic.Key <span class="badge bg-primary ms-1">@topic.Value</span>
+                    </a>
+                }
+                @if (Model.TopTopics.Count == 0)
+                {
+                    <span class="text-muted small">Waiting for topic extraction...</span>
+                }
+            </div>
+
+            <h6 class="fw-bold small text-uppercase text-muted mb-2">Quick Actions</h6>
+            <div class="d-grid gap-2">
+                <a asp-controller="SellerFeedback" asp-action="Index" class="btn btn-dark btn-sm fw-semibold">
+                    ✦ Ask Gemini AI Seller Advisor
+                </a>
+                <a asp-controller="Catalog" asp-action="Index" class="btn btn-outline-dark btn-sm fw-semibold">
+                    📦 Manage Storefront Inventory &amp; Orders
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Product Sentiment Health (Lowest First)</h5>
+                <a asp-controller="SellerFeedback" asp-action="Index" class="btn btn-outline-dark btn-sm">Seller Action Center →</a>
+            </div>
+            @if (Model.ProductHealth.Count == 0)
+            {
+                <div class="text-muted small py-4 text-center">No product sentiment data yet.</div>
+            }
+            else
+            {
+                @foreach (var ph in Model.ProductHealth.Take(7))
+                {
+                    var normalizedPct = (int)Math.Clamp(Math.Round((ph.AverageSentimentScore + 1.0) * 50.0), 5, 100);
+                    var barColor = ph.AverageSentimentScore >= 0.25 ? "bg-success" : ph.AverageSentimentScore <= -0.15 ? "bg-danger" : "bg-warning";
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center small mb-1">
+                            <span class="fw-semibold text-truncate" style="max-width: 60%;">@ph.ProductName</span>
+                            <span>
+                                <span class="text-warning fw-bold">@ph.AverageRating.ToString("0.0") ★</span>
+                                &middot;
+                                <span class="fw-bold @(ph.AverageSentimentScore >= 0 ? "text-success" : "text-danger")">@ph.AverageSentimentScore.ToString("+0.00;-0.00;0.00")</span>
+                                <span class="text-muted">(@ph.ReviewCount rev)</span>
+                            </span>
+                        </div>
+                        <div class="progress rounded-pill" style="height: 8px;">
+                            <div class="progress-bar @barColor" style="width: @normalizedPct%"></div>
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Row 4: Latest Reviews + Urgent Seller Queue & Sync Log -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Latest Analyzed Reviews &amp; Social Mentions</h5>
+                <a asp-controller="Reviews" asp-action="Index" class="btn btn-outline-primary btn-sm">View All →</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle small mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Product &amp; Source</th>
+                            <th>Sentiment</th>
+                            <th>Customer Auto-Reply</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in Model.RecentAnalyses)
+                        {
+                            var sBadge = r.SentimentLabel switch
+                            {
+                                "Positive" => "sentiment-pos",
+                                "Negative" => "sentiment-neg",
+                                _ => "sentiment-neu"
+                            };
+                            <tr>
+                                <td>
+                                    <div class="fw-bold">@r.ProductName</div>
+                                    <div class="text-muted">
+                                        @r.CustomerName &middot; @r.Rating ★
+                                        <span class="badge bg-light text-dark border ms-1">@r.SourceChannel</span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge @sBadge">@r.SentimentLabel (@r.SentimentScore.ToString("+0.00;-0.00;0.00"))</span>
+                                    <div class="text-muted mt-1">@r.PrimaryEmotion</div>
+                                </td>
+                                <td>
+                                    <span class="badge @(r.CustomerFeedbackPublished ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary")">
+                                        @(r.CustomerFeedbackPublished ? "✓ Sent to Storefront" : "Internal / Draft")
+                                    </span>
+                                    @if (!string.IsNullOrEmpty(r.CouponOffered))
+                                    {
+                                        <span class="badge bg-primary ms-1">@r.CouponOffered</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <a asp-controller="Reviews" asp-action="Details" asp-route-id="@r.Id" class="btn btn-outline-dark btn-sm">Inspect</a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Urgent Seller Action Queue</h5>
+                <a asp-controller="SellerFeedback" asp-action="Index" class="small text-decoration-none fw-semibold">Manage →</a>
+            </div>
+            @if (Model.TopUrgentSellerItems.Count == 0)
+            {
+                <div class="text-muted small py-4 text-center">No open seller alerts. Great job!</div>
+            }
+            else
+            {
+                @foreach (var item in Model.TopUrgentSellerItems)
+                {
+                    var pBadge = item.Priority switch
+                    {
+                        "Critical" => "priority-critical",
+                        "High" => "priority-high",
+                        "Medium" => "priority-medium",
+                        _ => "priority-low"
+                    };
+                    <div class="border rounded-3 p-3 mb-2">
+                        <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                            <span class="fw-bold small text-truncate">@item.ProductName</span>
+                            <span class="badge @pBadge">@item.Priority</span>
+                        </div>
+                        <div class="small text-dark mb-1">@item.Summary</div>
+                        <div class="d-flex justify-content-between small text-muted">
+                            <span>Team: <strong>@item.AssignedTeam</strong></span>
+                            <span>@item.Status</span>
+                        </div>
+                    </div>
+                }
+            }
+
+            <h6 class="fw-bold small text-uppercase text-muted mt-3 mb-2">Live Sync Pipeline Log</h6>
+            @foreach (var log in Model.RecentSyncLogs.Take(4))
+            {
+                <div class="border-top pt-2 mt-2 small">
+                    <div class="d-flex justify-content-between fw-semibold">
+                        <span>@log.Trigger</span>
+                        <span class="text-muted">@IndianFormat.IstShort(log.TimestampUtc)</span>
+                    </div>
+                    <div class="text-muted">@log.SummaryMessage</div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const toggle = document.getElementById('autoRefreshToggle');
+    const saved = localStorage.getItem('ps_auto_refresh') === 'true';
+    toggle.checked = saved;
+    let timer = null;
+    function syncTimer() {
+        if (timer) clearInterval(timer);
+        if (toggle.checked) timer = setInterval(() => window.location.reload(), 15000);
+    }
+    toggle.addEventListener('change', () => {
+        localStorage.setItem('ps_auto_refresh', toggle.checked ? 'true' : 'false');
+        syncTimer();
+    });
+    syncTimer();
+
+    if (typeof Chart === 'undefined') return;
+
+    const trendLabels = @Html.Raw(JsonSerializer.Serialize(Model.TrendLabels));
+    const trendPos = @Html.Raw(JsonSerializer.Serialize(Model.TrendPositive));
+    const trendNeu = @Html.Raw(JsonSerializer.Serialize(Model.TrendNeutral));
+    const trendNeg = @Html.Raw(JsonSerializer.Serialize(Model.TrendNegative));
+
+    new Chart(document.getElementById('trendChart'), {
+        type: 'line',
+        data: {
+            labels: trendLabels,
+            datasets: [
+                { label: 'Positive', data: trendPos, borderColor: '#16a34a', backgroundColor: 'rgba(22,163,74,0.12)', tension: 0.35, fill: true },
+                { label: 'Neutral', data: trendNeu, borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.08)', tension: 0.35, fill: true },
+                { label: 'Negative', data: trendNeg, borderColor: '#dc2626', backgroundColor: 'rgba(220,38,38,0.1)', tension: 0.35, fill: true }
+            ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+
+    new Chart(document.getElementById('donutChart'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Positive', 'Neutral', 'Negative'],
+            datasets: [{ data: [@Model.PositiveCount, @Model.NeutralCount, @Model.NegativeCount], backgroundColor: ['#16a34a', '#f59e0b', '#dc2626'], borderWidth: 0 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: { legend: { position: 'bottom' } } }
+    });
+
+    const aspLabels = @Html.Raw(JsonSerializer.Serialize(Model.AspectLabels));
+    const aspPos = @Html.Raw(JsonSerializer.Serialize(Model.AspectPositive));
+    const aspNeg = @Html.Raw(JsonSerializer.Serialize(Model.AspectNegative));
+
+    new Chart(document.getElementById('aspectChart'), {
+        type: 'bar',
+        data: {
+            labels: aspLabels,
+            datasets: [
+                { label: 'Positive Mentions', data: aspPos, backgroundColor: '#16a34a' },
+                { label: 'Negative Mentions', data: aspNeg, backgroundColor: '#dc2626' }
+            ]
+        },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, scales: { x: { stacked: true, ticks: { precision: 0 } }, y: { stacked: true } } }
+    });
+
+    const ratingDist = @Html.Raw(JsonSerializer.Serialize(Model.RatingDistribution));
+    new Chart(document.getElementById('ratingChart'), {
+        type: 'bar',
+        data: {
+            labels: ['1 ★', '2 ★', '3 ★', '4 ★', '5 ★'],
+            datasets: [{ label: 'Reviews', data: ratingDist, backgroundColor: ['#dc2626', '#f97316', '#f59e0b', '#22c55e', '#15803d'], borderRadius: 6 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+})();
+</script>
+}

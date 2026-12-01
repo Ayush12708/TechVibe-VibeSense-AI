@@ -1,0 +1,414 @@
+using System.Text.Json;
+using AdminSentimentApp.Models;
+
+namespace AdminSentimentApp.Data;
+
+public class AdminDataService
+{
+    private readonly string _filePath;
+    private readonly IConfiguration _config;
+    private readonly SemaphoreSlim _lock = new(1, 1);
+    private readonly JsonSerializerOptions _jsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true
+    };
+
+    private AdminDatabase _db = new();
+
+    public AdminDataService(IWebHostEnvironment env, IConfiguration config)
+    {
+        _config = config;
+        var configured = config["AdminSettings:DataFilePath"];
+        _filePath = string.IsNullOrWhiteSpace(configured)
+            ? Path.Combine(env.ContentRootPath, "Data", "sentiment-db.json")
+            : configured;
+
+        var dir = Path.GetDirectoryName(_filePath);
+        if (!string.IsNullOrWhiteSpace(dir))
+        {
+            Directory.CreateDirectory(dir);
+        }
+
+        LoadOrInit();
+    }
+
+    private void LoadOrInit()
+    {
+        if (File.Exists(_filePath))
+        {
+            var json = File.ReadAllText(_filePath);
+            var loaded = JsonSerializer.Deserialize<AdminDatabase>(json, _jsonOptions);
+            if (loaded is not null)
+            {
+                _db = loaded;
+            }
+        }
+
+        _db.SavedSettings ??= BuildDefaultSettingsFromConfig();
+        var envGemini = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
+        if (!string.IsNullOrWhiteSpace(envGemini) && string.IsNullOrWhiteSpace(_db.SavedSettings.GeminiApiKey))
+        {
+            _db.SavedSettings.GeminiApiKey = envGemini.Trim();
+        }
+        var envStoreUrl = Environment.GetEnvironmentVariable("STOREFRONT_BASE_URL");
+        if (!string.IsNullOrWhiteSpace(envStoreUrl))
+        {
+            _db.SavedSettings.StorefrontBaseUrl = envStoreUrl.Trim().TrimEnd('/');
+        }
+        var envStorePublic = Environment.GetEnvironmentVariable("STOREFRONT_PUBLIC_URL");
+        if (!string.IsNullOrWhiteSpace(envStorePublic))
+        {
+            _db.SavedSettings.StorefrontPublicUrl = envStorePublic.Trim().TrimEnd('/');
+        }
+        if (string.IsNullOrWhiteSpace(_db.SavedSettings.GeminiModel) ||
+            _db.SavedSettings.GeminiModel is "gemini-2.5-flash" or "gemini-2.0-flash" or "gemini-2.5-pro")
+        {
+            _db.SavedSettings.GeminiModel = "gemini-3.5-flash-lite";
+        }
+
+        PersistSync();
+    }
+
+    private AnalyzerSettings BuildDefaultSettingsFromConfig()
+    {
+        return new AnalyzerSettings
+        {
+            StorefrontBaseUrl = (_config["StoreIntegration:StorefrontBaseUrl"] ?? "http://localhost:5101").TrimEnd('/'),
+            StorefrontPublicUrl = (_config["StoreIntegration:StorefrontPublicUrl"] ?? _config["StoreIntegration:StorefrontBaseUrl"] ?? "http://localhost:5101").TrimEnd('/'),
+            SharedApiKey = _config["StoreIntegration:SharedApiKey"] ?? "novagear-shared-secret-2026",
+            GeminiApiKey = Environment.GetEnvironmentVariable("GEMINI_API_KEY") ?? _config["Gemini:ApiKey"] ?? string.Empty,
+            GeminiModel = _config["Gemini:Model"] ?? "gemini-3.5-flash-lite",
+            AutoSyncEnabled = bool.TryParse(_config["Sync:AutoSyncEnabled"], out var autoSync) ? autoSync : true,
+            PollingIntervalSeconds = int.TryParse(_config["Sync:PollingIntervalSeconds"], out var interval) ? Math.Clamp(interval, 5, 300) : 15,
+            AutoPublishCustomerReply = true,
+            AutoOfferCouponOnNegative = true,
+            BrandVoice = "Warm, empathetic, transparent, and solution-oriented"
+        };
+    }
+
+    private void PersistSync()
+    {
+        var tmp = _filePath + ".tmp";
+        var json = JsonSerializer.Serialize(_db, _jsonOptions);
+        File.WriteAllText(tmp, json);
+        File.Move(tmp, _filePath, overwrite: true);
+    }
+
+    public async Task<AnalyzerSettings> GetSettingsAsync()
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            var s = _db.SavedSettings ?? BuildDefaultSettingsFromConfig();
+            return new AnalyzerSettings
+            {
+                StorefrontBaseUrl = s.StorefrontBaseUrl,
+                StorefrontPublicUrl = string.IsNullOrWhiteSpace(s.StorefrontPublicUrl) ? s.StorefrontBaseUrl : s.StorefrontPublicUrl,
+                SharedApiKey = s.SharedApiKey,
+                GeminiApiKey = s.GeminiApiKey,
+                GeminiModel = s.GeminiModel,
+                AutoSyncEnabled = s.AutoSyncEnabled,
+                PollingIntervalSeconds = s.PollingIntervalSeconds,
+                AutoPublishCustomerReply = s.AutoPublishCustomerReply,
+                AutoOfferCouponOnNegative = s.AutoOfferCouponOnNegative,
+                BrandVoice = s.BrandVoice
+            };
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task SaveSettingsAsync(AnalyzerSettings updated)
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            updated.StorefrontBaseUrl = updated.StorefrontBaseUrl.Trim().TrimEnd('/');
+            updated.StorefrontPublicUrl = string.IsNullOrWhiteSpace(updated.StorefrontPublicUrl)
+                ? updated.StorefrontBaseUrl
+                : updated.StorefrontPublicUrl.Trim().TrimEnd('/');
+            updated.PollingIntervalSeconds = Math.Clamp(updated.PollingIntervalSeconds, 5, 300);
+            _db.SavedSettings = updated;
+            PersistSync();
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task<List<SentimentAnalysisRecord>> GetAnalysesAsync()
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            return _db.Analyses.OrderByDescending(a => a.AnalyzedAtUtc).ToList();
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task<SentimentAnalysisRecord?> GetAnalysisByIdAsync(string id)
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            return _db.Analyses.FirstOrDefault(a => a.Id == id || a.ReviewId == id);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task<bool> HasAnalysisForReviewAsync(string reviewId)
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            return _db.Analyses.Any(a => a.ReviewId.Equals(reviewId, StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task UpsertAnalysisBundleAsync(
+        SentimentAnalysisRecord record,
+        SellerFeedbackItem sellerItem,
+        CustomerDispatchLog? dispatchLog)
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            var existingIdx = _db.Analyses.FindIndex(a => a.ReviewId.Equals(record.ReviewId, StringComparison.OrdinalIgnoreCase));
+            if (existingIdx >= 0)
+            {
+                record.Id = _db.Analyses[existingIdx].Id;
+                _db.Analyses[existingIdx] = record;
+            }
+            else
+            {
+                _db.Analyses.Add(record);
+            }
+
+            var existingSellerIdx = _db.SellerFeedbackItems.FindIndex(s => s.ReviewId.Equals(record.ReviewId, StringComparison.OrdinalIgnoreCase));
+            if (existingSellerIdx >= 0)
+            {
+                sellerItem.Id = _db.SellerFeedbackItems[existingSellerIdx].Id;
+                sellerItem.Status = _db.SellerFeedbackItems[existingSellerIdx].Status;
+                sellerItem.SellerNotes = _db.SellerFeedbackItems[existingSellerIdx].SellerNotes;
+                sellerItem.AssignedTeam = _db.SellerFeedbackItems[existingSellerIdx].AssignedTeam;
+                sellerItem.AnalysisId = record.Id;
+                _db.SellerFeedbackItems[existingSellerIdx] = sellerItem;
+            }
+            else
+            {
+                sellerItem.AnalysisId = record.Id;
+                _db.SellerFeedbackItems.Add(sellerItem);
+            }
+
+            if (dispatchLog is not null)
+            {
+                var existingDispatch = _db.CustomerOutbox.FindIndex(d => d.ReviewId.Equals(record.ReviewId, StringComparison.OrdinalIgnoreCase));
+                if (existingDispatch >= 0)
+                    _db.CustomerOutbox[existingDispatch] = dispatchLog;
+                else
+                    _db.CustomerOutbox.Add(dispatchLog);
+            }
+
+            PersistSync();
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task UpdateCustomerReplyStatusAsync(string analysisId, string title, string message, string? coupon, bool published)
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            var record = _db.Analyses.FirstOrDefault(a => a.Id == analysisId);
+            if (record is null) return;
+
+            record.CustomerFeedbackTitle = title;
+            record.CustomerFeedbackMessage = message;
+            record.CouponOffered = coupon;
+            record.CustomerFeedbackPublished = published;
+            if (published) record.CustomerFeedbackPublishedAtUtc = DateTime.UtcNow;
+
+            var dispatch = _db.CustomerOutbox.FirstOrDefault(d => d.ReviewId == record.ReviewId);
+            if (dispatch is null)
+            {
+                _db.CustomerOutbox.Add(new CustomerDispatchLog
+                {
+                    ReviewId = record.ReviewId,
+                    ProductId = record.ProductId,
+                    ProductName = record.ProductName,
+                    CustomerName = record.CustomerName,
+                    CustomerEmail = record.CustomerEmail,
+                    Subject = title,
+                    Message = message,
+                    CouponCode = coupon,
+                    SentimentLabel = record.SentimentLabel,
+                    PublishedToStorefront = published,
+                    DispatchedAtUtc = DateTime.UtcNow
+                });
+            }
+            else
+            {
+                dispatch.Subject = title;
+                dispatch.Message = message;
+                dispatch.CouponCode = coupon;
+                dispatch.PublishedToStorefront = published;
+                dispatch.DispatchedAtUtc = DateTime.UtcNow;
+            }
+
+            PersistSync();
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task<List<SellerFeedbackItem>> GetSellerFeedbackAsync()
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            return _db.SellerFeedbackItems.OrderByDescending(s => s.CreatedAtUtc).ToList();
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task UpdateSellerItemStatusAsync(string id, string status, string? notes, string? assignedTeam = null)
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            var item = _db.SellerFeedbackItems.FirstOrDefault(s => s.Id == id);
+            if (item is not null)
+            {
+                item.Status = status;
+                if (notes is not null) item.SellerNotes = notes;
+                if (!string.IsNullOrWhiteSpace(assignedTeam)) item.AssignedTeam = assignedTeam;
+                item.UpdatedAtUtc = DateTime.UtcNow;
+                PersistSync();
+            }
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task<List<CustomerDispatchLog>> GetOutboxAsync()
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            return _db.CustomerOutbox.OrderByDescending(d => d.DispatchedAtUtc).ToList();
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task AddSyncLogAsync(SyncActivityLog log)
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            _db.SyncLogs.Add(log);
+            if (_db.SyncLogs.Count > 50)
+            {
+                _db.SyncLogs = _db.SyncLogs.OrderByDescending(l => l.TimestampUtc).Take(50).ToList();
+            }
+            PersistSync();
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task<List<SyncActivityLog>> GetSyncLogsAsync()
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            return _db.SyncLogs.OrderByDescending(l => l.TimestampUtc).ToList();
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task<ExecutiveReport?> GetLatestExecutiveReportAsync()
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            return _db.LatestExecutiveReport;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task SaveExecutiveReportAsync(ExecutiveReport report)
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            _db.LatestExecutiveReport = report;
+            PersistSync();
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task<SellerAdvisorMessage?> GetLatestAdvisorMessageAsync()
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            return _db.LatestAdvisorMessage;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task SaveAdvisorMessageAsync(SellerAdvisorMessage message)
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            _db.LatestAdvisorMessage = message;
+            PersistSync();
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+}

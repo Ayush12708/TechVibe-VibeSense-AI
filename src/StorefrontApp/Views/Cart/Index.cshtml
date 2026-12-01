@@ -1,0 +1,173 @@
+@using StorefrontApp.Models
+@model StorefrontApp.Models.CartViewModel
+@{
+    ViewData["Title"] = "Shopping Cart & Checkout";
+    ViewBag.CartCount = Model.Items.Sum(i => i.Quantity);
+    var indianStates = new[]
+    {
+        "Andhra Pradesh", "Assam", "Bihar", "Chandigarh", "Chhattisgarh", "Delhi", "Goa", "Gujarat",
+        "Haryana", "Himachal Pradesh", "Jammu & Kashmir", "Jharkhand", "Karnataka", "Kerala",
+        "Madhya Pradesh", "Maharashtra", "Odisha", "Punjab", "Rajasthan", "Tamil Nadu",
+        "Telangana", "Uttar Pradesh", "Uttarakhand", "West Bengal"
+    };
+}
+
+@if (Model.Items.Count == 0)
+{
+    <div class="bg-white border rounded-2 p-5 text-center">
+        <h4 class="fw-bold">Your Cart is empty</h4>
+        <p class="text-muted small">Browse the catalog to add products to your cart.</p>
+        <a asp-controller="Home" asp-action="Index" class="btn mp-btn-buy px-4 py-2">Browse Catalog</a>
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        <div class="col-lg-8">
+            <div class="bg-white border rounded-2 mb-3">
+                <div class="border-bottom px-4 py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0">Shopping Cart (@Model.Items.Sum(i => i.Quantity))</h5>
+                    <span class="small text-muted">Free Pan-India delivery on orders ₹999+</span>
+                </div>
+
+                @foreach (var item in Model.Items)
+                {
+                    <div class="p-3 p-md-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-3">
+                        <div class="d-flex align-items-center gap-3">
+                            @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
+                            {
+                                <img src="@item.ImageUrl" alt="@item.ProductName" style="width: 64px; height: 64px; object-fit: contain;" class="border rounded p-1 bg-white" />
+                            }
+                            <div>
+                                <div class="fw-semibold">@item.ProductName</div>
+                                <div class="small text-muted">@item.Category</div>
+                                <div class="fw-bold mt-1">@IndianFormat.Rupee(item.LineTotal) <span class="small text-muted fw-normal">(@IndianFormat.Rupee(item.UnitPrice) each)</span></div>
+                            </div>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <form asp-action="UpdateQuantity" method="post" class="d-flex align-items-center gap-1">
+                                <input type="hidden" name="productId" value="@item.ProductId" />
+                                <input type="number" name="quantity" value="@item.Quantity" min="1" max="20" class="form-control form-control-sm" style="width: 68px;" />
+                                <button type="submit" class="btn btn-outline-secondary btn-sm">Update</button>
+                            </form>
+                            <form asp-action="Remove" method="post">
+                                <input type="hidden" name="productId" value="@item.ProductId" />
+                                <button type="submit" class="btn btn-link text-danger text-decoration-none btn-sm">Remove</button>
+                            </form>
+                        </div>
+                    </div>
+                }
+
+                <div class="p-3 bg-light">
+                    <form asp-action="ApplyPromo" method="post" class="row g-2 align-items-center">
+                        <div class="col-sm-8">
+                            <input type="text" name="promoCode" value="@Model.AppliedPromoCode" class="form-control form-control-sm" placeholder="Enter voucher code if you received one" />
+                        </div>
+                        <div class="col-sm-4 d-grid">
+                            <button type="submit" class="btn btn-outline-dark btn-sm">Apply Voucher</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="bg-white border rounded-2 p-4">
+                <h5 class="fw-bold border-bottom pb-2 mb-3">Delivery Address &amp; Payment (India)</h5>
+                <form asp-action="Checkout" method="post">
+                    <input type="hidden" name="PromoCode" value="@Model.AppliedPromoCode" />
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Full Name</label>
+                            <input type="text" name="CustomerName" value="@Model.Checkout.CustomerName" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Email Address</label>
+                            <input type="email" name="CustomerEmail" value="@Model.Checkout.CustomerEmail" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Mobile Number (+91)</label>
+                            <input type="tel" name="PhoneNumber" value="@Model.Checkout.PhoneNumber" class="form-control" placeholder="10-digit mobile" />
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">House / Flat / Street Address</label>
+                        <input type="text" name="ShippingAddress" value="@Model.Checkout.ShippingAddress" class="form-control" required />
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">City / District</label>
+                            <input type="text" name="City" value="@Model.Checkout.City" class="form-control" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">State</label>
+                            <select name="State" class="form-select">
+                                <option value="">Select State</option>
+                                @foreach (var st in indianStates)
+                                {
+                                    <option value="@st" selected="@(Model.Checkout.State == st)">@st</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">PIN Code (6 digits)</label>
+                            <input type="text" name="PostalCode" value="@Model.Checkout.PostalCode" maxlength="6" class="form-control" placeholder="e.g., 144411" required />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Payment Method</label>
+                        <div class="row g-2 small">
+                            <div class="col-md-4">
+                                <label class="border rounded p-2 d-flex align-items-center gap-2 w-100 bg-light">
+                                    <input type="radio" name="PaymentMethod" value="UPI (GPay / PhonePe / Paytm)" checked />
+                                    <span>UPI (GPay / PhonePe)</span>
+                                </label>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="border rounded p-2 d-flex align-items-center gap-2 w-100 bg-light">
+                                    <input type="radio" name="PaymentMethod" value="Cash on Delivery (COD)" />
+                                    <span>Cash on Delivery (COD)</span>
+                                </label>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="border rounded p-2 d-flex align-items-center gap-2 w-100 bg-light">
+                                    <input type="radio" name="PaymentMethod" value="RuPay / Card / NetBanking" />
+                                    <span>Cards / NetBanking</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn mp-btn-buy w-100 py-2">
+                        Place Order &middot; @IndianFormat.Rupee(Model.TotalAmount)
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="bg-white border rounded-2 p-3 sticky-lg-top" style="top: 110px;">
+                <div class="text-muted fw-semibold small border-bottom pb-2 mb-3">Order Summary (INR)</div>
+                <div class="d-flex justify-content-between mb-2 small">
+                    <span>Subtotal (@Model.Items.Sum(i => i.Quantity) items)</span>
+                    <span>@IndianFormat.Rupee(Model.Subtotal)</span>
+                </div>
+                @if (Model.DiscountAmount > 0)
+                {
+                    <div class="d-flex justify-content-between mb-2 small text-success fw-semibold">
+                        <span>Discount (@Model.AppliedPromoCode)</span>
+                        <span>-@IndianFormat.Rupee(Model.DiscountAmount)</span>
+                    </div>
+                }
+                <div class="d-flex justify-content-between mb-3 small">
+                    <span>Delivery Charges</span>
+                    <span>@(Model.ShippingCost == 0 ? "Free" : IndianFormat.Rupee(Model.ShippingCost))</span>
+                </div>
+                <div class="d-flex justify-content-between border-top pt-3 fw-bold fs-5">
+                    <span>Total Payable</span>
+                    <span>@IndianFormat.Rupee(Model.TotalAmount)</span>
+                </div>
+                <div class="small text-muted mt-2">Inclusive of GST</div>
+            </div>
+        </div>
+    </div>
+}

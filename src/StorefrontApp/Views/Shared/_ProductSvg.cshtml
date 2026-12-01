@@ -1,0 +1,86 @@
+@model string
+@{
+    var accent = ViewData["Accent"] as string ?? "#4f46e5";
+    var size = ViewData["Size"] as string ?? "110";
+}
+@switch (Model)
+{
+    case "headphones":
+        <svg width="@size" height="@size" viewBox="0 0 120 120" fill="none">
+            <defs>
+                <linearGradient id="hpGrad" x1="20" y1="20" x2="100" y2="100" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="@accent" />
+                    <stop offset="1" stop-color="#0f172a" />
+                </linearGradient>
+            </defs>
+            <path d="M24 66C24 41.7 40.1 24 60 24C79.9 24 96 41.7 96 66" stroke="url(#hpGrad)" stroke-width="9" stroke-linecap="round" />
+            <path d="M32 52C38 36 48 30 60 30C72 30 82 36 88 52" stroke="#818cf8" stroke-width="3" stroke-linecap="round" opacity="0.65" />
+            <rect x="16" y="58" width="22" height="36" rx="11" fill="url(#hpGrad)" />
+            <rect x="82" y="58" width="22" height="36" rx="11" fill="url(#hpGrad)" />
+            <rect x="21" y="64" width="12" height="24" rx="6" fill="#e0e7ff" opacity="0.25" />
+            <rect x="87" y="64" width="12" height="24" rx="6" fill="#e0e7ff" opacity="0.25" />
+            <circle cx="93" cy="84" r="2.5" fill="#22d3ee" />
+        </svg>
+        break;
+    case "coffee":
+        <svg width="@size" height="@size" viewBox="0 0 120 120" fill="none">
+            <rect x="26" y="24" width="68" height="72" rx="12" fill="#1e293b" />
+            <rect x="32" y="30" width="56" height="16" rx="6" fill="@accent" />
+            <circle cx="44" cy="38" r="3" fill="#fef3c7" />
+            <circle cx="56" cy="38" r="3" fill="#22d3ee" />
+            <rect x="46" y="50" width="28" height="10" rx="3" fill="#94a3b8" />
+            <path d="M44 74H76V84C76 89.5 71.5 94 66 94H54C48.5 94 44 89.5 44 84V74Z" fill="#f8fafc" />
+            <path d="M76 77H81C83.8 77 86 79.2 86 82C86 84.8 83.8 87 81 87H76" stroke="#f8fafc" stroke-width="3.5" />
+            <path d="M56 62V72M64 62V72" stroke="#d97706" stroke-width="3" stroke-linecap="round" />
+            <rect x="22" y="94" width="76" height="6" rx="3" fill="#475569" />
+        </svg>
+        break;
+    case "lamp":
+        <svg width="@size" height="@size" viewBox="0 0 120 120" fill="none">
+            <path d="M22 44L10 92H110L98 44H22Z" fill="@accent" opacity="0.16" />
+            <rect x="16" y="36" width="88" height="10" rx="5" fill="#0f172a" />
+            <rect x="24" y="44" width="72" height="4" rx="2" fill="#22d3ee" />
+            <rect x="48" y="28" width="24" height="10" rx="3" fill="@accent" />
+            <circle cx="88" cy="86" r="12" fill="#1e293b" />
+            <circle cx="88" cy="86" r="7" fill="@accent" />
+            <circle cx="88" cy="86" r="2.5" fill="#e0f2fe" />
+        </svg>
+        break;
+    case "watch":
+        <svg width="@size" height="@size" viewBox="0 0 120 120" fill="none">
+            <rect x="46" y="14" width="28" height="22" rx="6" fill="#334155" />
+            <rect x="46" y="84" width="28" height="22" rx="6" fill="#334155" />
+            <circle cx="60" cy="60" r="29" fill="#0f172a" stroke="@accent" stroke-width="4" />
+            <circle cx="60" cy="60" r="22" fill="#111827" />
+            <circle cx="60" cy="60" r="17" stroke="#10b981" stroke-width="3" stroke-dasharray="74 32" stroke-linecap="round" />
+            <path d="M60 49V60L68 65" stroke="#f8fafc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="91" cy="52" r="3" fill="@accent" />
+        </svg>
+        break;
+    case "keyboard":
+        <svg width="@size" height="@size" viewBox="0 0 120 120" fill="none">
+            <rect x="14" y="34" width="92" height="52" rx="10" fill="#1e293b" stroke="@accent" stroke-width="3" />
+            <rect x="22" y="42" width="12" height="10" rx="2" fill="#e2e8f0" />
+            <rect x="38" y="42" width="12" height="10" rx="2" fill="#e2e8f0" />
+            <rect x="54" y="42" width="12" height="10" rx="2" fill="#e2e8f0" />
+            <rect x="70" y="42" width="12" height="10" rx="2" fill="#e2e8f0" />
+            <rect x="86" y="42" width="12" height="10" rx="2" fill="@accent" />
+            <rect x="22" y="56" width="16" height="10" rx="2" fill="#cbd5e1" />
+            <rect x="42" y="56" width="12" height="10" rx="2" fill="#e2e8f0" />
+            <rect x="58" y="56" width="12" height="10" rx="2" fill="#e2e8f0" />
+            <rect x="74" y="56" width="24" height="10" rx="2" fill="#818cf8" />
+            <rect x="22" y="70" width="14" height="10" rx="2" fill="#cbd5e1" />
+            <rect x="40" y="70" width="40" height="10" rx="2" fill="#f8fafc" />
+            <rect x="84" y="70" width="14" height="10" rx="2" fill="#cbd5e1" />
+        </svg>
+        break;
+    default:
+        <svg width="@size" height="@size" viewBox="0 0 120 120" fill="none">
+            <rect x="34" y="20" width="52" height="80" rx="16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="3" />
+            <ellipse cx="60" cy="24" rx="18" ry="4" fill="#0f172a" />
+            <circle cx="60" cy="36" r="7" stroke="@accent" stroke-width="3" />
+            <path d="M44 54H76M44 64H76M44 74H76M44 84H76" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" />
+            <circle cx="60" cy="36" r="2.5" fill="#10b981" />
+        </svg>
+        break;
+}

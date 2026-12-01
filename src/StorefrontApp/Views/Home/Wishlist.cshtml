@@ -1,0 +1,72 @@
+@using StorefrontApp.Models
+@model List<StorefrontApp.Models.ProductSummaryViewModel>
+@{
+    ViewData["Title"] = "My Wishlist";
+}
+
+<div class="bg-white border rounded-2 p-3 p-lg-4">
+    <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+        <div>
+            <h1 class="h4 fw-bold mb-0">My Wishlist</h1>
+            <div class="small text-muted">Items you saved on TechVibe</div>
+        </div>
+        <a asp-action="Index" class="btn btn-dark btn-sm">Continue Shopping</a>
+    </div>
+
+    <div id="wishlistEmpty" class="text-center py-5 text-muted" style="display:none;">
+        <h5>Your Wishlist is empty</h5>
+        <p class="small">Tap the heart icon on any product to save it here.</p>
+        <a asp-action="Index" class="btn mp-btn-buy btn-sm px-4 py-2">Browse Catalog</a>
+    </div>
+
+    <div class="row g-3" id="wishlistGrid">
+        @foreach (var item in Model)
+        {
+            var p = item.Product;
+            <div class="col-md-6 col-lg-3 wish-card-wrap" data-wish-card="@p.Id" style="display:none;">
+                <div class="mp-card h-100 p-3 d-flex flex-column">
+                    <div class="mp-product-stage mb-2">
+                        <a asp-action="Product" asp-route-id="@p.Id" class="d-flex align-items-center justify-content-center w-100 h-100">
+                            @await Html.PartialAsync("_ProductMedia", p, new ViewDataDictionary(ViewData) { { "ImgClass", "mp-product-img" }, { "Size", "110" } })
+                        </a>
+                    </div>
+                    <div class="small fw-semibold mb-1">@p.Name</div>
+                    <div class="fw-bold mb-2">@IndianFormat.Rupee(p.Price)</div>
+                    <div class="d-flex gap-2 mt-auto">
+                        <form asp-controller="Cart" asp-action="Add" method="post" class="flex-grow-1">
+                            <input type="hidden" name="productId" value="@p.Id" />
+                            <input type="hidden" name="quantity" value="1" />
+                            <button type="submit" class="btn mp-btn-cart btn-sm w-100">Add to Cart</button>
+                        </form>
+                        <button type="button" class="btn btn-outline-danger btn-sm" onclick="removeWish('@p.Id')">✕</button>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+<script>
+function renderWishlist() {
+    const saved = JSON.parse(localStorage.getItem('ng_wishlist') || '[]');
+    let visible = 0;
+    document.querySelectorAll('.wish-card-wrap').forEach(el => {
+        if (saved.includes(el.dataset.wishCard)) {
+            el.style.display = 'block';
+            visible++;
+        } else {
+            el.style.display = 'none';
+        }
+    });
+    document.getElementById('wishlistEmpty').style.display = visible === 0 ? 'block' : 'none';
+    if (typeof updateWishBadge === 'function') updateWishBadge();
+}
+function removeWish(id) {
+    let saved = JSON.parse(localStorage.getItem('ng_wishlist') || '[]').filter(x => x !== id);
+    localStorage.setItem('ng_wishlist', JSON.stringify(saved));
+    renderWishlist();
+}
+renderWishlist();
+</script>
+}

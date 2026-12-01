@@ -1,0 +1,252 @@
+﻿@using StorefrontApp.Models
+@model StorefrontApp.Models.CatalogViewModel
+@{
+    ViewData["Title"] = "Online Shopping India";
+    ViewBag.CartCount = Model.CartCount;
+    var hasFilters = !string.IsNullOrEmpty(Model.SelectedCategory)
+        || !string.IsNullOrEmpty(Model.SelectedBrand)
+        || !string.IsNullOrEmpty(Model.PriceRange)
+        || Model.MinRating.HasValue
+        || !string.IsNullOrEmpty(Model.SearchQuery)
+        || !string.IsNullOrEmpty(Model.SortBy);
+}
+
+<!-- Clean Buyer Storefront Header -->
+<div class="bg-white border rounded-2 p-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+        <h1 class="h5 fw-bold mb-1">TechVibe Product Catalog</h1>
+        <div class="small text-muted">
+            <span>All prices in INR (₹) inclusive of GST &middot; Free delivery across India on orders ₹999+</span>
+            @if (Model.LastLiveCatalogSyncUtc.HasValue)
+            {
+                <span> &middot; Updated @IndianFormat.IstShort(Model.LastLiveCatalogSyncUtc.Value)</span>
+            }
+        </div>
+    </div>
+    <form asp-action="SyncRealCatalog" method="post" class="d-inline">
+        <button type="submit" class="btn btn-outline-secondary btn-sm">↻ Refresh Products</button>
+    </form>
+</div>
+
+<div class="row g-3" id="products-grid">
+    <!-- Left Filter Sidebar -->
+    <aside class="col-lg-3">
+        <div class="mp-sidebar-filter p-3 mb-3">
+            <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
+                <span class="fw-semibold small text-uppercase text-muted">Filters</span>
+                @if (hasFilters)
+                {
+                    <a asp-action="Index" class="small text-decoration-none fw-semibold">Reset</a>
+                }
+            </div>
+
+            <div class="mb-3">
+                <div class="small fw-semibold text-muted mb-2" style="font-size:0.74rem;">Category</div>
+                <div class="d-grid gap-1 small">
+                    <a asp-action="Index" asp-route-q="@Model.SearchQuery" asp-route-sort="@Model.SortBy" asp-route-priceRange="@Model.PriceRange" asp-route-minRating="@Model.MinRating"
+                       class="text-decoration-none py-1 px-2 rounded-1 @(string.IsNullOrEmpty(Model.SelectedCategory) ? "bg-light text-dark fw-semibold" : "text-muted")">
+                        All Categories
+                    </a>
+                    @foreach (var cat in Model.Categories)
+                    {
+                        <a asp-action="Index" asp-route-category="@cat" asp-route-q="@Model.SearchQuery" asp-route-sort="@Model.SortBy" asp-route-priceRange="@Model.PriceRange" asp-route-minRating="@Model.MinRating"
+                           class="text-decoration-none py-1 px-2 rounded-1 @(Model.SelectedCategory == cat ? "bg-light text-dark fw-semibold" : "text-muted")">
+                            @cat
+                        </a>
+                    }
+                </div>
+            </div>
+
+            <div class="border-top pt-3 mb-3">
+                <div class="small fw-semibold text-muted mb-2" style="font-size:0.74rem;">Price (INR)</div>
+                <div class="d-grid gap-1 small">
+                    @{
+                        var prices = new[] { ("", "Any Price"), ("under2000", "Under ₹2,000"), ("2000to10000", "₹2,000 - ₹10,000"), ("10000to50000", "₹10,000 - ₹50,000"), ("over50000", "₹50,000 & Above") };
+                    }
+                    @foreach (var (val, label) in prices)
+                    {
+                        <a asp-action="Index" asp-route-category="@Model.SelectedCategory" asp-route-brand="@Model.SelectedBrand"
+                           asp-route-priceRange="@(string.IsNullOrEmpty(val) ? null : val)" asp-route-minRating="@Model.MinRating" asp-route-q="@Model.SearchQuery" asp-route-sort="@Model.SortBy"
+                           class="text-decoration-none py-1 px-2 rounded-1 @((Model.PriceRange ?? "") == val ? "bg-light fw-semibold text-dark" : "text-muted")">
+                            @label
+                        </a>
+                    }
+                </div>
+            </div>
+
+            <div class="border-top pt-3 mb-3">
+                <div class="small fw-semibold text-muted mb-2" style="font-size:0.74rem;">Customer Rating</div>
+                <div class="d-grid gap-1 small">
+                    <a asp-action="Index" asp-route-category="@Model.SelectedCategory" asp-route-brand="@Model.SelectedBrand"
+                       asp-route-priceRange="@Model.PriceRange" asp-route-minRating="4" asp-route-q="@Model.SearchQuery" asp-route-sort="@Model.SortBy"
+                       class="text-decoration-none py-1 px-2 rounded-1 @(Model.MinRating == 4 ? "bg-light fw-semibold text-dark" : "text-muted")">
+                        4★ &amp; above
+                    </a>
+                    <a asp-action="Index" asp-route-category="@Model.SelectedCategory" asp-route-brand="@Model.SelectedBrand"
+                       asp-route-priceRange="@Model.PriceRange" asp-route-minRating="3" asp-route-q="@Model.SearchQuery" asp-route-sort="@Model.SortBy"
+                       class="text-decoration-none py-1 px-2 rounded-1 @(Model.MinRating == 3 ? "bg-light fw-semibold text-dark" : "text-muted")">
+                        3★ &amp; above
+                    </a>
+                </div>
+            </div>
+
+            @if (Model.Brands.Count > 0)
+            {
+                <div class="border-top pt-3">
+                    <div class="small fw-semibold text-muted mb-2" style="font-size:0.74rem;">Brands</div>
+                    <div class="d-flex flex-wrap gap-1">
+                        @foreach (var b in Model.Brands.Take(14))
+                        {
+                            var activeBrand = Model.SelectedBrand == b;
+                            <a asp-action="Index" asp-route-category="@Model.SelectedCategory"
+                               asp-route-brand="@(activeBrand ? null : b)"
+                               asp-route-priceRange="@Model.PriceRange" asp-route-minRating="@Model.MinRating" asp-route-q="@Model.SearchQuery" asp-route-sort="@Model.SortBy"
+                               class="badge text-decoration-none @(activeBrand ? "bg-dark text-white" : "bg-light text-dark border")">
+                                @b
+                            </a>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </aside>
+
+    <!-- Right Product Grid -->
+    <div class="col-lg-9">
+        <div class="fk-sort-bar px-3 py-2 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="small text-muted">
+                Showing <strong class="text-dark">@Model.Products.Count</strong> items
+                @if (!string.IsNullOrEmpty(Model.SelectedCategory))
+                {
+                    <span>in <strong class="text-dark">@Model.SelectedCategory</strong></span>
+                }
+                @if (!string.IsNullOrEmpty(Model.SelectedBrand))
+                {
+                    <span>by <strong class="text-dark">@Model.SelectedBrand</strong></span>
+                }
+                @if (!string.IsNullOrEmpty(Model.SearchQuery))
+                {
+                    <span>for "<strong class="text-dark">@Model.SearchQuery</strong>"</span>
+                }
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-3">
+                <a asp-action="Index" asp-route-category="@Model.SelectedCategory" asp-route-brand="@Model.SelectedBrand" asp-route-priceRange="@Model.PriceRange" asp-route-minRating="@Model.MinRating" asp-route-q="@Model.SearchQuery"
+                   class="fk-sort-tab @(string.IsNullOrEmpty(Model.SortBy) ? "active" : "")">Popular</a>
+                <a asp-action="Index" asp-route-category="@Model.SelectedCategory" asp-route-brand="@Model.SelectedBrand" asp-route-priceRange="@Model.PriceRange" asp-route-minRating="@Model.MinRating" asp-route-q="@Model.SearchQuery" asp-route-sort="rating"
+                   class="fk-sort-tab @(Model.SortBy == "rating" ? "active" : "")">Top Rated</a>
+                <a asp-action="Index" asp-route-category="@Model.SelectedCategory" asp-route-brand="@Model.SelectedBrand" asp-route-priceRange="@Model.PriceRange" asp-route-minRating="@Model.MinRating" asp-route-q="@Model.SearchQuery" asp-route-sort="price_asc"
+                   class="fk-sort-tab @(Model.SortBy == "price_asc" ? "active" : "")">Price: Low to High</a>
+                <a asp-action="Index" asp-route-category="@Model.SelectedCategory" asp-route-brand="@Model.SelectedBrand" asp-route-priceRange="@Model.PriceRange" asp-route-minRating="@Model.MinRating" asp-route-q="@Model.SearchQuery" asp-route-sort="price_desc"
+                   class="fk-sort-tab @(Model.SortBy == "price_desc" ? "active" : "")">Price: High to Low</a>
+            </div>
+        </div>
+
+        @if (Model.Products.Count == 0)
+        {
+            <div class="bg-white border rounded-2 p-5 text-center">
+                <h5 class="fw-semibold">No products found</h5>
+                <p class="text-muted small">Try clearing filters or click "Refresh Products" above.</p>
+                <a asp-action="Index" class="btn btn-dark btn-sm">Reset Filters</a>
+            </div>
+        }
+        else
+        {
+            <div class="row g-3">
+                @foreach (var item in Model.Products)
+                {
+                    var p = item.Product;
+                    var savePct = item.DiscountPercent;
+                    var ratingClass = item.AverageRating >= 4 ? "" : (item.AverageRating >= 3 ? "mid" : "low");
+
+                    <div class="col-md-6 col-xl-4">
+                        <div class="mp-card h-100 p-3 d-flex flex-column">
+                            <div class="mp-product-stage mb-2">
+                                <button type="button" class="mp-wishlist-btn" data-wish-id="@p.Id" onclick="toggleWishlist(this)" title="Save to Wishlist">
+                                    ♥
+                                </button>
+                                <a asp-action="Product" asp-route-id="@p.Id" class="text-decoration-none d-flex align-items-center justify-content-center w-100 h-100">
+                                    @await Html.PartialAsync("_ProductMedia", p, new ViewDataDictionary(ViewData) { { "ImgClass", "mp-product-img" }, { "Size", "124" } })
+                                </a>
+                            </div>
+
+                            <div class="d-flex justify-content-between align-items-center small text-muted mb-1">
+                                <span>@p.Brand</span>
+                                <span>@p.Category</span>
+                            </div>
+
+                            <h5 class="fs-6 fw-semibold mb-1" style="min-height: 2.4rem;">
+                                <a asp-action="Product" asp-route-id="@p.Id" class="text-decoration-none text-dark">@p.Name</a>
+                            </h5>
+
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="mp-rating-pill @ratingClass">
+                                    @(item.ReviewCount > 0 ? item.AverageRating.ToString("0.0") : "0.0") ★
+                                </span>
+                                <span class="small text-muted">(@item.ReviewCount reviews)</span>
+                            </div>
+
+                            <p class="small text-muted flex-grow-1 mb-2" style="font-size:0.8rem;">@p.ShortDescription</p>
+
+                            <div class="d-flex flex-wrap align-items-baseline gap-2 mb-1">
+                                <span class="fs-5 fw-bold text-dark">@IndianFormat.Rupee(p.Price)</span>
+                                @if (p.OriginalPrice.HasValue && p.OriginalPrice > p.Price)
+                                {
+                                    <span class="small text-muted text-decoration-line-through">@IndianFormat.Rupee(p.OriginalPrice.Value)</span>
+                                    <span class="small mp-discount-text">@savePct% off</span>
+                                }
+                            </div>
+
+                            <div class="small mb-3 @(p.StockQuantity <= 5 ? "text-danger" : "text-muted")" style="font-size:0.76rem;">
+                                @(p.StockQuantity > 0 ? $"{p.StockQuantity} in stock · UPI & COD" : "Out of stock")
+                            </div>
+
+                            <div class="d-flex gap-2 mt-auto">
+                                <form asp-controller="Cart" asp-action="Add" method="post" class="flex-grow-1">
+                                    <input type="hidden" name="productId" value="@p.Id" />
+                                    <input type="hidden" name="quantity" value="1" />
+                                    <input type="hidden" name="buyNow" value="false" />
+                                    <button type="submit" class="btn mp-btn-cart btn-sm w-100 py-2" disabled="@(p.StockQuantity <= 0)">
+                                        Add to Cart
+                                    </button>
+                                </form>
+                                <form asp-controller="Cart" asp-action="Add" method="post" class="flex-grow-1">
+                                    <input type="hidden" name="productId" value="@p.Id" />
+                                    <input type="hidden" name="quantity" value="1" />
+                                    <input type="hidden" name="buyNow" value="true" />
+                                    <button type="submit" class="btn mp-btn-buy btn-sm w-100 py-2" disabled="@(p.StockQuantity <= 0)">
+                                        Buy Now
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function initWishlist() {
+    const saved = JSON.parse(localStorage.getItem('ng_wishlist') || '[]');
+    document.querySelectorAll('.mp-wishlist-btn').forEach(btn => {
+        if (saved.includes(btn.dataset.wishId)) btn.classList.add('wished');
+    });
+})();
+function toggleWishlist(btn) {
+    const id = btn.dataset.wishId;
+    let saved = JSON.parse(localStorage.getItem('ng_wishlist') || '[]');
+    if (saved.includes(id)) {
+        saved = saved.filter(x => x !== id);
+        btn.classList.remove('wished');
+    } else {
+        saved.push(id);
+        btn.classList.add('wished');
+    }
+    localStorage.setItem('ng_wishlist', JSON.stringify(saved));
+    if (typeof updateWishBadge === 'function') updateWishBadge();
+}
+</script>
+}

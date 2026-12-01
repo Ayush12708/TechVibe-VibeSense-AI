@@ -1,0 +1,24 @@
+@model StorefrontApp.Models.Product
+@{
+    var cssClass = ViewData["ImgClass"] as string ?? "mp-product-img";
+    var svgSize = ViewData["Size"] as string ?? "124";
+    var uid = $"fallback-{Model.Id}-{Guid.NewGuid().ToString("N")[..6]}";
+    var svgViewData = new ViewDataDictionary(ViewData);
+    svgViewData["Accent"] = Model.AccentHex;
+    svgViewData["Size"] = svgSize;
+}
+@if (!string.IsNullOrWhiteSpace(Model.ImageUrl))
+{
+    <img src="@Model.ImageUrl"
+         alt="@Model.Name"
+         class="@cssClass"
+         loading="lazy"
+         onerror="this.style.display='none'; document.getElementById('@uid').style.display='inline-flex';" />
+    <span id="@uid" style="display:none; align-items:center; justify-content:center;">
+        @await Html.PartialAsync("_ProductSvg", Model.IconGlyph, svgViewData)
+    </span>
+}
+else
+{
+    @await Html.PartialAsync("_ProductSvg", Model.IconGlyph, svgViewData)
+}

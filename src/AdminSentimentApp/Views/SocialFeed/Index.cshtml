@@ -1,0 +1,123 @@
+@using System.Text.Json
+@model AdminSentimentApp.Models.SocialFeedViewModel
+@{
+    ViewData["Title"] = "Social Listening & Real Data Hub";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Social Listening &amp; Live Real-Data Hub</h1>
+        <p class="text-muted small mb-0">
+            Fetch real live product discussions from Reddit and Hacker News, or bulk-import real CSV reviews into Gemini AI.
+        </p>
+    </div>
+</div>
+
+<!-- Search Real Social & E-Commerce Feeds -->
+<div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+    <h5 class="fw-bold mb-3">1. Fetch Live Social &amp; Market Mentions</h5>
+    <form method="get" asp-action="Index" class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label small fw-semibold">Product / Brand / Keyword</label>
+            <input type="text" name="query" value="@Model.Query" class="form-control" placeholder="e.g., headphones, iphone, laptop, espresso..." />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold">Live Data Source</label>
+            <select name="source" class="form-select">
+                <option value="all" selected="@(Model.Source == "all")">All Sources (Reddit + Hacker News)</option>
+                <option value="hackernews" selected="@(Model.Source == "hackernews")">Hacker News Community API</option>
+                <option value="reddit" selected="@(Model.Source == "reddit")">Reddit Public Social Feed</option>
+            </select>
+        </div>
+        <div class="col-md-3 d-grid">
+            <button type="submit" class="btn btn-primary fw-semibold">🔍 Fetch Real Live Data</button>
+        </div>
+    </form>
+
+    @if (!string.IsNullOrWhiteSpace(Model.FetchStatusMessage))
+    {
+        <div class="alert @(Model.FetchSucceeded ? "alert-info" : "alert-warning") border-0 rounded-3 mt-3 mb-0 small">
+            @Model.FetchStatusMessage
+        </div>
+    }
+</div>
+
+@if (Model.FetchedItems.Count > 0)
+{
+    var pendingItems = Model.FetchedItems.Where(i => !i.AlreadyAnalyzed).ToList();
+    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h5 class="fw-bold mb-0">Live Fetched Items (@Model.FetchedItems.Count)</h5>
+                <div class="small text-muted">@pendingItems.Count new item(s) ready for Gemini Sentiment Analysis</div>
+            </div>
+            @if (pendingItems.Count > 0)
+            {
+                <form asp-action="AnalyzeFetched" method="post">
+                    <input type="hidden" name="query" value="@Model.Query" />
+                    <input type="hidden" name="source" value="@Model.Source" />
+                    <input type="hidden" name="selectedJson" value="@JsonSerializer.Serialize(pendingItems.Take(12))" />
+                    <button type="submit" class="btn btn-dark fw-semibold">
+                        ✦ Analyze Top @Math.Min(12, pendingItems.Count) New Items with Gemini AI
+                    </button>
+                </form>
+            }
+        </div>
+
+        <div class="row g-3">
+            @foreach (var item in Model.FetchedItems)
+            {
+                var badgeCls = item.Channel switch
+                {
+                    "Reddit" => "bg-danger-subtle text-danger",
+                    "HackerNews" => "bg-warning-subtle text-warning-emphasis",
+                    _ => "bg-primary-subtle text-primary"
+                };
+                <div class="col-lg-6">
+                    <div class="border rounded-3 p-3 h-100 d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                            <div>
+                                <span class="badge @badgeCls">@item.Channel</span>
+                                <span class="badge bg-light text-dark border ms-1">@item.ProductHint</span>
+                            </div>
+                            @if (item.AlreadyAnalyzed)
+                            {
+                                <span class="badge bg-success-subtle text-success">✓ Analyzed</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary-subtle text-secondary">Ready</span>
+                            }
+                        </div>
+                        <h6 class="fw-bold mt-1 mb-1">@item.Title</h6>
+                        <p class="small text-muted flex-grow-1 mb-2">@item.Body</p>
+                        <div class="d-flex justify-content-between align-items-center small text-muted border-top pt-2">
+                            <span>By <strong>@item.Author</strong> &middot; @item.CreatedAtUtc.ToString("MMM dd, yyyy")</span>
+                            @if (!string.IsNullOrWhiteSpace(item.ExternalUrl))
+                            {
+                                <a href="@item.ExternalUrl" target="_blank" rel="noopener" class="text-decoration-none">Open Source ↗</a>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+<!-- Bulk CSV Importer -->
+<div class="card border-0 shadow-sm rounded-4 p-4">
+    <h5 class="fw-bold mb-1">2. Bulk CSV Review Importer</h5>
+    <p class="small text-muted mb-3">Paste real exported customer reviews (one per line: <code>Rating,CustomerName,Title,Comment</code>) to batch-analyze with Gemini.</p>
+    <form asp-action="ImportBulkCsv" method="post">
+        <div class="mb-2">
+            <label class="form-label small fw-semibold">Target Product Name</label>
+            <input type="text" name="productName" class="form-control form-control-sm" placeholder="e.g., iPhone 13 Pro" required />
+        </div>
+        <div class="mb-3">
+            <label class="form-label small fw-semibold">CSV Lines (Rating,Name,Title,Comment)</label>
+            <textarea name="csvLines" rows="4" class="form-control form-control-sm" placeholder="Enter one review per line: Rating,CustomerName,Title,Comment"></textarea>
+        </div>
+        <button type="submit" class="btn btn-outline-primary btn-sm fw-semibold">Import &amp; Analyze CSV Batch</button>
+    </form>
+</div>

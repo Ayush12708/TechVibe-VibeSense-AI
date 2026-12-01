@@ -1,0 +1,118 @@
+@model AdminSentimentApp.Models.ReviewsListViewModel
+@{
+    ViewData["Title"] = "Analyzed Reviews & Social Mentions";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Analyzed Customer Reviews &amp; Social Mentions</h1>
+        <p class="text-muted small mb-0">Inspect sentiment scores, aspect breakdowns, customer auto-replies, and seller root causes across all channels.</p>
+    </div>
+    <a asp-action="ExportCsv" class="btn btn-outline-dark btn-sm fw-semibold">⬇ Download CSV Report</a>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 p-3 mb-4">
+    <form method="get" asp-action="Index" class="row g-2 align-items-center">
+        <div class="col-md-4">
+            <input type="text" name="q" value="@Model.SearchQuery" class="form-control form-control-sm" placeholder="Search product, customer, topic, or text..." />
+        </div>
+        <div class="col-md-2">
+            <select name="sentiment" class="form-select form-select-sm">
+                <option value="">All Sentiments</option>
+                <option value="Positive" selected="@(Model.SentimentFilter == "Positive")">Positive</option>
+                <option value="Neutral" selected="@(Model.SentimentFilter == "Neutral")">Neutral</option>
+                <option value="Negative" selected="@(Model.SentimentFilter == "Negative")">Negative</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <select name="urgency" class="form-select form-select-sm">
+                <option value="">All Urgencies</option>
+                <option value="Critical" selected="@(Model.UrgencyFilter == "Critical")">Critical</option>
+                <option value="High" selected="@(Model.UrgencyFilter == "High")">High</option>
+                <option value="Medium" selected="@(Model.UrgencyFilter == "Medium")">Medium</option>
+                <option value="Low" selected="@(Model.UrgencyFilter == "Low")">Low</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <select name="source" class="form-select form-select-sm">
+                <option value="">All Channels</option>
+                @foreach (var s in Model.AvailableSources)
+                {
+                    <option value="@s" selected="@(Model.SourceFilter == s)">@s</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2 d-grid">
+            <button type="submit" class="btn btn-dark btn-sm fw-semibold">Filter</button>
+        </div>
+    </form>
+</div>
+
+<div class="row g-3">
+    @foreach (var r in Model.Analyses)
+    {
+        var sBadge = r.SentimentLabel switch
+        {
+            "Positive" => "sentiment-pos",
+            "Negative" => "sentiment-neg",
+            _ => "sentiment-neu"
+        };
+        <div class="col-12">
+            <div class="card border-0 shadow-sm rounded-4 p-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                    <div>
+                        <span class="badge @sBadge me-1">@r.SentimentLabel (@r.SentimentScore.ToString("+0.00;-0.00;0.00"))</span>
+                        <span class="badge bg-dark me-1">Urgency: @r.Urgency</span>
+                        <span class="badge bg-light text-dark border me-1">@r.PrimaryEmotion</span>
+                        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">@r.SourceChannel</span>
+                        <h5 class="fw-bold mt-2 mb-0">@r.ReviewTitle</h5>
+                        <div class="small text-muted">
+                            @r.ProductName &middot; By <strong>@r.CustomerName</strong> (@r.CustomerEmail)
+                            @if (r.Rating > 0)
+                            {
+                                <span>&middot; @r.Rating ★</span>
+                            }
+                            @if (r.IsVerifiedPurchase)
+                            {
+                                <span class="badge bg-success-subtle text-success ms-1">Verified Buyer</span>
+                            }
+                        </div>
+                    </div>
+                    <div class="text-end">
+                        <a asp-action="Details" asp-route-id="@r.Id" class="btn btn-primary btn-sm fw-semibold">Full Breakdown &amp; Edit Reply</a>
+                        <div class="small text-muted mt-1">@r.AnalysisSource</div>
+                    </div>
+                </div>
+
+                <p class="mb-3">@r.ReviewComment</p>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="bg-primary-subtle bg-opacity-25 border border-primary-subtle rounded-3 p-3 h-100">
+                            <div class="small fw-bold text-primary mb-1">
+                                Customer Feedback @(r.CustomerFeedbackPublished ? "(Published to Storefront ✓)" : "(Internal / Not Published)")
+                            </div>
+                            <div class="fw-semibold small">@r.CustomerFeedbackTitle</div>
+                            <p class="small mb-0 text-dark mt-1">@r.CustomerFeedbackMessage</p>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="bg-warning-subtle bg-opacity-25 border border-warning-subtle rounded-3 p-3 h-100">
+                            <div class="small fw-bold text-dark mb-1">Seller Internal Feedback (@r.SellerCategory)</div>
+                            <p class="small mb-1"><strong>Summary:</strong> @r.SellerSummary</p>
+                            <p class="small mb-0 text-muted"><strong>Root Cause:</strong> @r.SellerRootCause</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    @if (Model.Analyses.Count == 0)
+    {
+        <div class="col-12">
+            <div class="card border-0 shadow-sm rounded-4 p-5 text-center text-muted">
+                No analyzed reviews match your current filters.
+            </div>
+        </div>
+    }
+</div>

@@ -1,0 +1,173 @@
+﻿@inject AdminSentimentApp.Data.AdminDataService Db
+@{
+    var navSettings = await Db.GetSettingsAsync();
+    var openSellerCount = (await Db.GetSellerFeedbackAsync()).Count(s => s.Status != "Resolved");
+    var outboxCount = (await Db.GetOutboxAsync()).Count;
+    var reviewsCount = (await Db.GetAnalysesAsync()).Count;
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "Dashboard";
+    var hasGemini = !string.IsNullOrWhiteSpace(navSettings.GeminiApiKey);
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - VibeSense AI</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="admin-shell">
+    <div class="d-flex min-vh-100">
+        <!-- Desktop Sidebar -->
+        <aside class="admin-sidebar d-none d-lg-flex flex-column p-3">
+            <a class="d-flex align-items-center gap-2 text-decoration-none text-white mb-4 px-2 pt-1" asp-controller="Dashboard" asp-action="Index">
+                <span class="admin-badge-logo">VS</span>
+                <div>
+                    <div class="fw-bold lh-sm">VibeSense <span class="text-info">AI</span></div>
+                    <div class="text-secondary" style="font-size:0.72rem;">Seller &amp; Sentiment Studio</div>
+                </div>
+            </a>
+
+            <div class="small text-uppercase text-secondary fw-semibold px-2 mb-2" style="font-size:0.7rem;letter-spacing:.08em;">Analytics &amp; AI</div>
+            <ul class="nav flex-column gap-1 mb-3">
+                <li class="nav-item">
+                    <a class="sidebar-link @(currentController == "Dashboard" ? "active" : "")" asp-controller="Dashboard" asp-action="Index">
+                        <span>📊 Overview Dashboard</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="sidebar-link @(currentController == "Reviews" ? "active" : "")" asp-controller="Reviews" asp-action="Index">
+                        <span>💬 Analyzed Reviews</span>
+                        <span class="badge bg-secondary bg-opacity-50 rounded-pill ms-auto">@reviewsCount</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="sidebar-link @(currentController == "SocialFeed" ? "active" : "")" asp-controller="SocialFeed" asp-action="Index">
+                        <span>🌐 Social Listening Hub</span>
+                    </a>
+                </li>
+            </ul>
+
+            <div class="small text-uppercase text-secondary fw-semibold px-2 mb-2" style="font-size:0.7rem;letter-spacing:.08em;">Seller Operations</div>
+            <ul class="nav flex-column gap-1 mb-4">
+                <li class="nav-item">
+                    <a class="sidebar-link @(currentController == "SellerFeedback" ? "active" : "")" asp-controller="SellerFeedback" asp-action="Index">
+                        <span>🛠️ Seller Action Center</span>
+                        @if (openSellerCount > 0)
+                        {
+                            <span class="badge bg-danger rounded-pill ms-auto">@openSellerCount</span>
+                        }
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="sidebar-link @(currentController == "Catalog" ? "active" : "")" asp-controller="Catalog" asp-action="Index">
+                        <span>📦 Catalog &amp; Orders</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="sidebar-link @(currentController == "CustomerOutbox" ? "active" : "")" asp-controller="CustomerOutbox" asp-action="Index">
+                        <span>✉️ Customer Outbox</span>
+                        <span class="badge bg-info text-dark rounded-pill ms-auto">@outboxCount</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="sidebar-link @(currentController == "Settings" ? "active" : "")" asp-controller="Settings" asp-action="Index">
+                        <span>⚙️ Gemini &amp; Settings</span>
+                    </a>
+                </li>
+            </ul>
+
+            <div class="mt-auto sidebar-status-card p-3">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <span class="pulse-dot @(navSettings.AutoSyncEnabled ? "pulse-on" : "pulse-off")"></span>
+                    <span class="small fw-semibold text-white">Auto-Sync @(navSettings.AutoSyncEnabled ? $"({navSettings.PollingIntervalSeconds}s)" : "Paused")</span>
+                </div>
+                <div class="small text-secondary mb-1">
+                    Engine: <strong class="text-light">@(hasGemini ? navSettings.GeminiModel : "Key Required")</strong>
+                </div>
+                <div class="small text-secondary">
+                    API Source: <strong class="text-light">Buyer Store API</strong>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <div class="flex-grow-1 d-flex flex-column min-w-0">
+            <header class="admin-topbar border-bottom bg-white sticky-top px-3 px-lg-4 py-2">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <button class="btn btn-outline-dark btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileAdminNav">
+                            ☰ Menu
+                        </button>
+                        <span class="fw-bold text-dark d-lg-none">VibeSense AI</span>
+                        <span class="badge bg-light text-dark border d-none d-md-inline-flex align-items-center gap-1">
+                            <span class="pulse-dot @(hasGemini ? "pulse-on" : "pulse-warn")"></span>
+                            @(hasGemini ? $"Gemini Live ({navSettings.GeminiModel})" : "Gemini API Key Required (Settings)")
+                        </span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <a class="btn btn-outline-secondary btn-sm d-none d-sm-inline-block" asp-controller="Reviews" asp-action="ExportCsv">
+                            ⬇ Export CSV
+                        </a>
+                        <form asp-controller="Dashboard" asp-action="SyncRealCatalogAndAnalyze" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-outline-primary btn-sm fw-semibold">
+                                🌐 Fetch Live Data
+                            </button>
+                        </form>
+                        <form asp-controller="Dashboard" asp-action="SyncNow" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-primary btn-sm fw-semibold shadow-sm px-3">
+                                ↻ Sync &amp; Analyze Now
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </header>
+
+            <main class="flex-grow-1 p-3 p-lg-4">
+                @if (TempData["Success"] is string ok)
+                {
+                    <div class="alert alert-success border-0 shadow-sm rounded-3 alert-dismissible fade show" role="alert">
+                        <strong>Done:</strong> @ok
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                }
+                @if (TempData["Error"] is string err)
+                {
+                    <div class="alert alert-danger border-0 shadow-sm rounded-3 alert-dismissible fade show" role="alert">
+                        <strong>Attention:</strong> @err
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                }
+                @RenderBody()
+            </main>
+
+            <footer class="bg-white border-top px-4 py-3 text-muted small d-flex flex-wrap justify-content-between">
+                <span>&copy; 2026 VibeSense AI &middot; Seller Sentiment &amp; Operations Studio</span>
+                <span>Connected Buyer API: <code>@navSettings.StorefrontBaseUrl</code></span>
+            </footer>
+        </div>
+    </div>
+
+    <!-- Mobile Offcanvas Sidebar -->
+    <div class="offcanvas offcanvas-start bg-dark text-white" tabindex="-1" id="mobileAdminNav">
+        <div class="offcanvas-header border-bottom border-secondary">
+            <h5 class="offcanvas-title fw-bold">VibeSense AI</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
+        </div>
+        <div class="offcanvas-body d-flex flex-column gap-2">
+            <a class="sidebar-link @(currentController == "Dashboard" ? "active" : "")" asp-controller="Dashboard" asp-action="Index">📊 Overview Dashboard</a>
+            <a class="sidebar-link @(currentController == "Reviews" ? "active" : "")" asp-controller="Reviews" asp-action="Index">💬 Analyzed Reviews (@reviewsCount)</a>
+            <a class="sidebar-link @(currentController == "SocialFeed" ? "active" : "")" asp-controller="SocialFeed" asp-action="Index">🌐 Social Listening Hub</a>
+            <a class="sidebar-link @(currentController == "SellerFeedback" ? "active" : "")" asp-controller="SellerFeedback" asp-action="Index">🛠️ Seller Action Center (@openSellerCount)</a>
+            <a class="sidebar-link @(currentController == "Catalog" ? "active" : "")" asp-controller="Catalog" asp-action="Index">📦 Catalog &amp; Orders</a>
+            <a class="sidebar-link @(currentController == "CustomerOutbox" ? "active" : "")" asp-controller="CustomerOutbox" asp-action="Index">✉️ Customer Outbox (@outboxCount)</a>
+            <a class="sidebar-link @(currentController == "Settings" ? "active" : "")" asp-controller="Settings" asp-action="Index">⚙️ Gemini &amp; Settings</a>
+        </div>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
