@@ -1,0 +1,42 @@
+services:
+  - type: web
+    name: techvibe-storefront
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile.storefront
+    dockerContext: .
+    healthCheckPath: /api/store/health
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: StoreIntegration__ApiKey
+        value: techvibe-vibesense-shared-2026
+      - key: StoreSettings__DataFilePath
+        value: /tmp/techvibe-storefront-db.json
+
+  - type: web
+    name: vibesense-admin
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile.admin
+    dockerContext: .
+    healthCheckPath: /
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: StoreIntegration__SharedApiKey
+        value: techvibe-vibesense-shared-2026
+      - key: STOREFRONT_BASE_URL
+        fromService:
+          type: web
+          name: techvibe-storefront
+          property: url
+      - key: STOREFRONT_PUBLIC_URL
+        fromService:
+          type: web
+          name: techvibe-storefront
+          property: url
+      - key: AdminSettings__DataFilePath
+        value: /tmp/vibesense-sentiment-db.json

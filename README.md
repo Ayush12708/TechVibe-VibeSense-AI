@@ -1,7 +1,7 @@
 # TechVibe & VibeSense AI — E-Commerce Storefront & Gemini Sentiment Analyzer (ASP.NET Core 10 MVC)
 
 > **Live Buyer Website (TechVibe):** https://simpsons-replica-thehun-gain.trycloudflare.com  
-> *(Powered by local ASP.NET Core 10 Kestrel + Cloudflare Quick Tunnel via `./deploy-live-24h.sh`; when running locally, Buyer Storefront is at `http://localhost:5101` and Admin Portal is at `http://localhost:5102`.)*
+> **Deploy 24/7 on Render:** [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Ayush12708/TechVibe-VibeSense-AI)
 
 A full-fledged, two-website **ASP.NET Core 10 MVC** solution where:
 1. **Buyers** browse products, place orders, and submit product reviews on **TechVibe** (`StorefrontApp`, completely separated from admin UI).
@@ -175,7 +175,14 @@ GEMINI_API_KEY="your-google-gemini-api-key" docker compose up --build
 - Buyer Website: `http://localhost:5001`
 - Admin Website: `http://localhost:5002`
 
-### Deploy Live Public HTTPS URLs (Cloudflare Quick Tunnel)
+### Deploy Live on Render (24/7 Free Cloud Hosting via Blueprint)
+This repository includes a [render.yaml](render.yaml) Blueprint and production Dockerfiles ([Dockerfile.storefront](Dockerfile.storefront), [Dockerfile.admin](Dockerfile.admin)) that deploy **both** websites (`techvibe-storefront` and `vibesense-admin`) together and wire them automatically:
+
+1. Click **[Deploy to Render](https://render.com/deploy?repo=https://github.com/Ayush12708/TechVibe-VibeSense-AI)** (or go to Render Dashboard → **New +** → **Blueprint** → connect `Ayush12708/TechVibe-VibeSense-AI`).
+2. Enter your **`GEMINI_API_KEY`** when prompted.
+3. Click **Apply** — Render builds both .NET 10 Docker containers and gives you permanent `https://*.onrender.com` URLs for both the Buyer website and Admin website.
+
+### Deploy Temporary Local Public URLs (Cloudflare Quick Tunnel)
 ```bash
 ./deploy-live-24h.sh
 # Stop tunnels & servers:
