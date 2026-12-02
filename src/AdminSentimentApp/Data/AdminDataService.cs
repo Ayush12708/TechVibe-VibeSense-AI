@@ -54,12 +54,12 @@ public class AdminDataService
         var envStoreUrl = Environment.GetEnvironmentVariable("STOREFRONT_BASE_URL");
         if (!string.IsNullOrWhiteSpace(envStoreUrl))
         {
-            _db.SavedSettings.StorefrontBaseUrl = envStoreUrl.Trim().TrimEnd('/');
+            _db.SavedSettings.StorefrontBaseUrl = NormalizeUrl(envStoreUrl);
         }
         var envStorePublic = Environment.GetEnvironmentVariable("STOREFRONT_PUBLIC_URL");
         if (!string.IsNullOrWhiteSpace(envStorePublic))
         {
-            _db.SavedSettings.StorefrontPublicUrl = envStorePublic.Trim().TrimEnd('/');
+            _db.SavedSettings.StorefrontPublicUrl = NormalizeUrl(envStorePublic);
         }
         if (string.IsNullOrWhiteSpace(_db.SavedSettings.GeminiModel) ||
             _db.SavedSettings.GeminiModel is "gemini-2.5-flash" or "gemini-2.0-flash" or "gemini-2.5-pro")
@@ -85,6 +85,21 @@ public class AdminDataService
             AutoOfferCouponOnNegative = true,
             BrandVoice = "Warm, empathetic, transparent, and solution-oriented"
         };
+    }
+
+    private static string NormalizeUrl(string raw)
+    {
+        var trimmed = raw.Trim().TrimEnd('/');
+        if (trimmed.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        {
+            return trimmed;
+        }
+
+        // Bare hostnames (e.g. from Render host/RENDER_EXTERNAL_HOSTNAME) use HTTPS externally;
+        // internal service:port values without dots fall back to HTTP.
+        var scheme = trimmed.Contains(':') && !trimmed.Contains('.') ? "http://" : "https://";
+        return $"{scheme}{trimmed}";
     }
 
     private void PersistSync()

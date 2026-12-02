@@ -32,11 +32,11 @@ services:
         fromService:
           type: web
           name: techvibe-storefront
-          property: url
+          envVarKey: RENDER_EXTERNAL_URL
       - key: STOREFRONT_PUBLIC_URL
         fromService:
           type: web
           name: techvibe-storefront
-          property: url
+          envVarKey: RENDER_EXTERNAL_URL
       - key: AdminSettings__DataFilePath
         value: /tmp/vibesense-sentiment-db.json
