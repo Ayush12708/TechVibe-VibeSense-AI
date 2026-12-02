@@ -1,0 +1,89 @@
+@model BuyerRegisterInput
+@{
+    ViewData["Title"] = "Create Buyer Account";
+}
+
+<div class="row justify-content-center py-3">
+    <div class="col-12 col-sm-11 col-md-8 col-lg-6">
+        <div class="card border shadow-sm rounded-3">
+            <div class="card-body p-4 p-md-5">
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <span class="mp-logo-box">TV</span>
+                    <div>
+                        <h1 class="h4 fw-bold mb-0">Create Buyer Account</h1>
+                        <div class="small text-muted">Sign up for TechVibe India Store &amp; one-click UPI/COD checkout</div>
+                    </div>
+                </div>
+
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger small py-2 mb-3"></div>
+                }
+
+                <form asp-controller="Account" asp-action="Register" method="post">
+                    <input type="hidden" asp-for="ReturnUrl" />
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="FullName" class="form-label small fw-semibold">Full Name</label>
+                            <input asp-for="FullName" class="form-control" autocomplete="name" placeholder="e.g., Ayush Kumar" autofocus />
+                            <span asp-validation-for="FullName" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Email" class="form-label small fw-semibold">Email Address</label>
+                            <input asp-for="Email" class="form-control" autocomplete="email" placeholder="you@example.com" />
+                            <span asp-validation-for="Email" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="Password" class="form-label small fw-semibold">Password</label>
+                            <input asp-for="Password" class="form-control" autocomplete="new-password" placeholder="Minimum 6 characters" />
+                            <span asp-validation-for="Password" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="ConfirmPassword" class="form-label small fw-semibold">Confirm Password</label>
+                            <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" placeholder="Re-enter password" />
+                            <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="border rounded-2 p-3 bg-light mb-4">
+                        <div class="small fw-semibold text-dark mb-2">Optional Indian Delivery Defaults</div>
+                        <div class="row g-2">
+                            <div class="col-md-4">
+                                <label asp-for="PhoneNumber" class="form-label small text-muted mb-1">Mobile (+91)</label>
+                                <input asp-for="PhoneNumber" class="form-control form-control-sm" placeholder="10-digit mobile" />
+                            </div>
+                            <div class="col-md-4">
+                                <label asp-for="Pincode" class="form-label small text-muted mb-1">PIN Code</label>
+                                <input asp-for="Pincode" class="form-control form-control-sm" placeholder="e.g., 144411" />
+                            </div>
+                            <div class="col-md-4">
+                                <label asp-for="State" class="form-label small text-muted mb-1">State</label>
+                                <input asp-for="State" class="form-control form-control-sm" placeholder="e.g., Punjab" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-grid mb-3">
+                        <button type="submit" class="btn mp-btn-buy py-2 fw-semibold">Create Account &amp; Continue</button>
+                    </div>
+                </form>
+
+                <hr class="my-3" />
+                <div class="text-center small text-muted">
+                    Already have an account?
+                    <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl" class="fw-semibold text-decoration-none">
+                        Sign in here
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

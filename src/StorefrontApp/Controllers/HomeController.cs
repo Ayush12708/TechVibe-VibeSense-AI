@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using StorefrontApp.Data;
@@ -44,6 +45,42 @@ public static class CartSessionExtensions
     public static void SaveCustomerProfile(this ISession session, CustomerSessionProfile profile)
     {
         session.SetString(CustomerSessionKey, JsonSerializer.Serialize(profile));
+    }
+
+    public static async Task<CustomerSessionProfile> ResolveCustomerProfileAsync(this HttpContext httpContext, StoreDataService store)
+    {
+        var sessionProfile = httpContext.Session.GetCustomerProfile();
+        var claimEmail = httpContext.User.FindFirstValue(ClaimTypes.Email);
+
+        if (string.IsNullOrWhiteSpace(claimEmail))
+        {
+            return sessionProfile;
+        }
+
+        if (sessionProfile.IsSignedIn &&
+            sessionProfile.Email.Equals(claimEmail, StringComparison.OrdinalIgnoreCase))
+        {
+            return sessionProfile;
+        }
+
+        var user = await store.GetUserByEmailAsync(claimEmail);
+        var resolved = user is not null
+            ? new CustomerSessionProfile
+            {
+                Name = user.FullName,
+                Email = user.Email,
+                PhoneNumber = user.PhoneNumber,
+                State = user.State,
+                Pincode = user.Pincode
+            }
+            : new CustomerSessionProfile
+            {
+                Name = httpContext.User.FindFirstValue(ClaimTypes.Name) ?? claimEmail.Split('@')[0],
+                Email = claimEmail
+            };
+
+        httpContext.Session.SaveCustomerProfile(resolved);
+        return resolved;
     }
 }
 
@@ -154,7 +191,7 @@ public class HomeController : Controller
             TotalOrders = orders.Count,
             LastLiveCatalogSyncUtc = lastSync,
             LastLiveCatalogSource = syncSource,
-            Customer = HttpContext.Session.GetCustomerProfile()
+            Customer = await HttpContext.ResolveCustomerProfileAsync(_store)
         };
 
         return View(vm);
@@ -224,7 +261,7 @@ public class HomeController : Controller
             })
             .ToList();
 
-        var customer = HttpContext.Session.GetCustomerProfile();
+        var customer = await HttpContext.ResolveCustomerProfileAsync(_store);
 
         var vm = new ProductDetailViewModel
         {

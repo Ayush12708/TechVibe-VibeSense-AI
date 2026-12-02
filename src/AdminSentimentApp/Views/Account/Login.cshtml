@@ -1,0 +1,62 @@
+@model AdminLoginInput
+@{
+    ViewData["Title"] = "Seller & Admin Sign In";
+}
+
+<div class="row justify-content-center w-100">
+    <div class="col-12 col-sm-10 col-md-7 col-lg-5 col-xl-4">
+        <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="card-body p-4 p-md-5 bg-white">
+                <div class="d-flex align-items-center gap-3 mb-4">
+                    <span class="admin-badge-logo">VS</span>
+                    <div>
+                        <h1 class="h4 fw-bold mb-0 text-dark">VibeSense <span class="text-primary">AI</span></h1>
+                        <div class="small text-muted">Seller &amp; Admin Portal Sign In</div>
+                    </div>
+                </div>
+
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger small py-2 mb-3"></div>
+                }
+
+                <form asp-controller="Account" asp-action="Login" method="post">
+                    <input type="hidden" asp-for="ReturnUrl" />
+
+                    <div class="mb-3">
+                        <label asp-for="Email" class="form-label small fw-semibold text-dark">Seller Email</label>
+                        <input asp-for="Email" class="form-control" autocomplete="email" placeholder="seller@company.com" autofocus />
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Password" class="form-label small fw-semibold text-dark">Password</label>
+                        <input asp-for="Password" class="form-control" autocomplete="current-password" placeholder="Enter your password" />
+                        <span asp-validation-for="Password" class="text-danger small"></span>
+                    </div>
+
+                    <div class="form-check mb-4">
+                        <input asp-for="RememberMe" class="form-check-input" />
+                        <label asp-for="RememberMe" class="form-check-label small text-muted">Keep me signed in for 7 days</label>
+                    </div>
+
+                    <div class="d-grid mb-3">
+                        <button type="submit" class="btn btn-primary py-2 fw-semibold">Sign In to Studio</button>
+                    </div>
+                </form>
+
+                <hr class="my-3" />
+                <div class="text-center small text-muted">
+                    Need a seller account?
+                    <a asp-controller="Account" asp-action="Register" asp-route-returnUrl="@Model.ReturnUrl" class="fw-semibold text-decoration-none">
+                        Create Admin Account
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

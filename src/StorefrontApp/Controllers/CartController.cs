@@ -13,11 +13,11 @@ public class CartController : Controller
         _store = store;
     }
 
-    public IActionResult Index()
+    public async Task<IActionResult> Index()
     {
         var cart = HttpContext.Session.GetCart();
         var promo = HttpContext.Session.GetPromo();
-        var customer = HttpContext.Session.GetCustomerProfile();
+        var customer = await HttpContext.ResolveCustomerProfileAsync(_store);
         var checkout = new CheckoutInput
         {
             CustomerName = customer.Name,

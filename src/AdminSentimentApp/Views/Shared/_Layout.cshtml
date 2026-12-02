@@ -1,11 +1,27 @@
-﻿@inject AdminSentimentApp.Data.AdminDataService Db
+﻿@using System.Security.Claims
+@inject AdminSentimentApp.Data.AdminDataService Db
 @{
-    var navSettings = await Db.GetSettingsAsync();
-    var openSellerCount = (await Db.GetSellerFeedbackAsync()).Count(s => s.Status != "Resolved");
-    var outboxCount = (await Db.GetOutboxAsync()).Count;
-    var reviewsCount = (await Db.GetAnalysesAsync()).Count;
+    var isSignedIn = User.Identity?.IsAuthenticated == true;
+    var adminName = User.FindFirstValue(ClaimTypes.Name) ?? "Seller Admin";
+    var adminEmail = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
+    var storeName = User.FindFirstValue("StoreName") ?? "TechVibe India";
+
+    AnalyzerSettings navSettings = new();
+    int openSellerCount = 0;
+    int outboxCount = 0;
+    int reviewsCount = 0;
+    bool hasGemini = false;
+
+    if (isSignedIn)
+    {
+        navSettings = await Db.GetSettingsAsync();
+        openSellerCount = (await Db.GetSellerFeedbackAsync()).Count(s => s.Status != "Resolved");
+        outboxCount = (await Db.GetOutboxAsync()).Count;
+        reviewsCount = (await Db.GetAnalysesAsync()).Count;
+        hasGemini = !string.IsNullOrWhiteSpace(navSettings.GeminiApiKey);
+    }
+
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "Dashboard";
-    var hasGemini = !string.IsNullOrWhiteSpace(navSettings.GeminiApiKey);
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -16,6 +32,44 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
+@if (!isSignedIn)
+{
+<body class="min-vh-100 d-flex flex-column" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #0f172a 100%); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;">
+    <header class="px-4 py-3 d-flex justify-content-between align-items-center border-bottom border-secondary border-opacity-25">
+        <a class="d-flex align-items-center gap-2 text-decoration-none text-white" asp-controller="Account" asp-action="Login">
+            <span class="admin-badge-logo">VS</span>
+            <div>
+                <div class="fw-bold lh-sm">VibeSense <span class="text-info">AI</span></div>
+                <div class="text-secondary" style="font-size:0.72rem;">Seller &amp; Sentiment Studio</div>
+            </div>
+        </a>
+        <div class="d-flex gap-2">
+            <a class="btn btn-outline-light btn-sm" asp-controller="Account" asp-action="Login">Sign In</a>
+            <a class="btn btn-info btn-sm fw-semibold text-dark" asp-controller="Account" asp-action="Register">Sign Up</a>
+        </div>
+    </header>
+    <main class="flex-grow-1 d-flex flex-column align-items-center justify-content-center p-3 p-md-4">
+        @if (TempData["Success"] is string ok)
+        {
+            <div class="alert alert-success border-0 shadow-sm rounded-3 mb-3 col-12 col-sm-10 col-md-7 col-lg-5" role="alert">
+                @ok
+            </div>
+        }
+        @if (TempData["Error"] is string err)
+        {
+            <div class="alert alert-danger border-0 shadow-sm rounded-3 mb-3 col-12 col-sm-10 col-md-7 col-lg-5" role="alert">
+                @err
+            </div>
+        }
+        @RenderBody()
+    </main>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+}
+else
+{
 <body class="admin-shell">
     <div class="d-flex min-vh-100">
         <!-- Desktop Sidebar -->
@@ -119,6 +173,15 @@
                                 ↻ Sync &amp; Analyze Now
                             </button>
                         </form>
+                        <div class="d-none d-xl-flex flex-column text-end ms-1 ps-2 border-start">
+                            <span class="small fw-semibold text-dark lh-1">@adminName</span>
+                            <span class="text-muted" style="font-size:0.7rem;">@storeName</span>
+                        </div>
+                        <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-outline-danger btn-sm" title="@adminEmail">
+                                Sign Out
+                            </button>
+                        </form>
                     </div>
                 </div>
             </header>
@@ -162,6 +225,11 @@
             <a class="sidebar-link @(currentController == "Catalog" ? "active" : "")" asp-controller="Catalog" asp-action="Index">📦 Catalog &amp; Orders</a>
             <a class="sidebar-link @(currentController == "CustomerOutbox" ? "active" : "")" asp-controller="CustomerOutbox" asp-action="Index">✉️ Customer Outbox (@outboxCount)</a>
             <a class="sidebar-link @(currentController == "Settings" ? "active" : "")" asp-controller="Settings" asp-action="Index">⚙️ Gemini &amp; Settings</a>
+            <hr class="border-secondary my-2" />
+            <div class="small text-secondary px-2">@adminName (@storeName)</div>
+            <form asp-controller="Account" asp-action="Logout" method="post" class="mt-1 px-2">
+                <button type="submit" class="btn btn-outline-danger btn-sm w-100">Sign Out</button>
+            </form>
         </div>
     </div>
 
@@ -170,4 +238,5 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
+}
 </html>

@@ -1,0 +1,77 @@
+@model AdminRegisterInput
+@{
+    ViewData["Title"] = "Create Seller Admin Account";
+}
+
+<div class="row justify-content-center w-100">
+    <div class="col-12 col-sm-11 col-md-8 col-lg-6 col-xl-5">
+        <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="card-body p-4 p-md-5 bg-white">
+                <div class="d-flex align-items-center gap-3 mb-4">
+                    <span class="admin-badge-logo">VS</span>
+                    <div>
+                        <h1 class="h4 fw-bold mb-0 text-dark">Create Seller Account</h1>
+                        <div class="small text-muted">Register for VibeSense AI Gemini Sentiment &amp; Operations Studio</div>
+                    </div>
+                </div>
+
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger small py-2 mb-3"></div>
+                }
+
+                <form asp-controller="Account" asp-action="Register" method="post">
+                    <input type="hidden" asp-for="ReturnUrl" />
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="FullName" class="form-label small fw-semibold text-dark">Full Name</label>
+                            <input asp-for="FullName" class="form-control" autocomplete="name" placeholder="e.g., Ayush Kumar" autofocus />
+                            <span asp-validation-for="FullName" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="StoreName" class="form-label small fw-semibold text-dark">Store / Brand Name</label>
+                            <input asp-for="StoreName" class="form-control" placeholder="e.g., TechVibe India" />
+                            <span asp-validation-for="StoreName" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Email" class="form-label small fw-semibold text-dark">Work Email</label>
+                        <input asp-for="Email" class="form-control" autocomplete="email" placeholder="seller@company.com" />
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    </div>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label asp-for="Password" class="form-label small fw-semibold text-dark">Password</label>
+                            <input asp-for="Password" class="form-control" autocomplete="new-password" placeholder="Minimum 6 characters" />
+                            <span asp-validation-for="Password" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="ConfirmPassword" class="form-label small fw-semibold text-dark">Confirm Password</label>
+                            <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" placeholder="Re-enter password" />
+                            <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="d-grid mb-3">
+                        <button type="submit" class="btn btn-primary py-2 fw-semibold">Create Account &amp; Launch Studio</button>
+                    </div>
+                </form>
+
+                <hr class="my-3" />
+                <div class="text-center small text-muted">
+                    Already registered?
+                    <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl" class="fw-semibold text-decoration-none">
+                        Sign in to VibeSense AI
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

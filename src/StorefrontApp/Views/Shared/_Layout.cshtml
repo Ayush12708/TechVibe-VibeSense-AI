@@ -1,12 +1,17 @@
 ﻿@using StorefrontApp.Controllers
 @inject StorefrontApp.Data.StoreDataService StoreDb
 @{
-    var unreadInbox = (await StoreDb.GetNotificationsAsync()).Count(n => !n.IsRead);
+    var isSignedIn = User.Identity?.IsAuthenticated == true;
     var searchQ = Context.Request.Query["q"].ToString();
     var selectedCat = Context.Request.Query["category"].ToString();
-    var customer = Context.Session.GetCustomerProfile();
+    var customer = isSignedIn ? await Context.ResolveCustomerProfileAsync(StoreDb) : new CustomerSessionProfile();
+    var unreadInbox = isSignedIn
+        ? (await StoreDb.GetNotificationsAsync(customer.Email)).Count(n => !n.IsRead)
+        : 0;
     var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
-    var categories = (await StoreDb.GetProductsAsync()).Select(p => p.Category).Distinct().OrderBy(c => c).ToList();
+    var categories = isSignedIn
+        ? (await StoreDb.GetProductsAsync()).Select(p => p.Category).Distinct().OrderBy(c => c).ToList()
+        : new List<string>();
 }
 <!DOCTYPE html>
 <html lang="en-IN">
@@ -33,53 +38,68 @@
                         </a>
                     </div>
 
-                    <div class="col mp-search-wrap">
-                        <form asp-controller="Home" asp-action="Index" method="get" class="mp-search-form d-flex">
-                            <input type="hidden" name="category" value="@selectedCat" />
-                            <input type="text" name="q" id="globalSearchInput" value="@searchQ" autocomplete="off"
-                                   class="form-control form-control-sm border-0 shadow-none px-3"
-                                   placeholder="Search smartphones, laptops, watches, home essentials..." />
-                            <button type="submit" class="btn mp-search-btn btn-sm px-3" title="Search">
-                                Search
+                    @if (isSignedIn)
+                    {
+                        <div class="col mp-search-wrap">
+                            <form asp-controller="Home" asp-action="Index" method="get" class="mp-search-form d-flex">
+                                <input type="hidden" name="category" value="@selectedCat" />
+                                <input type="text" name="q" id="globalSearchInput" value="@searchQ" autocomplete="off"
+                                       class="form-control form-control-sm border-0 shadow-none px-3"
+                                       placeholder="Search smartphones, laptops, watches, home essentials..." />
+                                <button type="submit" class="btn mp-search-btn btn-sm px-3" title="Search">
+                                    Search
+                                </button>
+                            </form>
+                            <div id="searchAutocomplete" class="mp-autocomplete-box"></div>
+                        </div>
+
+                        <div class="col-auto d-flex align-items-center gap-2 gap-lg-3">
+                            <button type="button" class="btn btn-outline-secondary btn-sm"
+                                    data-bs-toggle="modal" data-bs-target="#buyerLoginModal">
+                                @customer.Name
                             </button>
-                        </form>
-                        <div id="searchAutocomplete" class="mp-autocomplete-box"></div>
-                    </div>
 
-                    <div class="col-auto d-flex align-items-center gap-2 gap-lg-3">
-                        <button type="button" class="btn btn-outline-secondary btn-sm"
-                                data-bs-toggle="modal" data-bs-target="#buyerLoginModal">
-                            @(customer.IsSignedIn ? customer.Name : "My Account")
-                        </button>
+                            <a class="text-dark text-decoration-none small fw-medium d-none d-md-inline-flex align-items-center gap-1"
+                               asp-controller="Home" asp-action="Wishlist">
+                                <span>Wishlist</span>
+                                <span class="badge bg-secondary-subtle text-dark rounded-pill" id="navWishCount" style="display:none;">0</span>
+                            </a>
 
-                        <a class="text-dark text-decoration-none small fw-medium d-none d-md-inline-flex align-items-center gap-1"
-                           asp-controller="Home" asp-action="Wishlist">
-                            <span>Wishlist</span>
-                            <span class="badge bg-secondary-subtle text-dark rounded-pill" id="navWishCount" style="display:none;">0</span>
-                        </a>
+                            <a class="text-dark text-decoration-none small fw-medium d-inline-flex align-items-center gap-1"
+                               asp-controller="Orders" asp-action="Index" asp-route-email="@customer.Email">
+                                <span>Orders &amp; Messages</span>
+                                @if (unreadInbox > 0)
+                                {
+                                    <span class="badge rounded-pill bg-danger">@unreadInbox</span>
+                                }
+                            </a>
 
-                        <a class="text-dark text-decoration-none small fw-medium d-inline-flex align-items-center gap-1"
-                           asp-controller="Orders" asp-action="Index" asp-route-email="@(customer.IsSignedIn ? customer.Email : null)">
-                            <span>Orders &amp; Messages</span>
-                            @if (unreadInbox > 0)
-                            {
-                                <span class="badge rounded-pill bg-danger">@unreadInbox</span>
-                            }
-                        </a>
+                            <a class="text-dark text-decoration-none small fw-medium d-inline-flex align-items-center gap-2 position-relative px-2 py-1 border rounded"
+                               asp-controller="Cart" asp-action="Index">
+                                <span class="position-relative">
+                                    Cart
+                                    <span class="mp-cart-count">@(ViewBag.CartCount ?? 0)</span>
+                                </span>
+                            </a>
 
-                        <a class="text-dark text-decoration-none small fw-medium d-inline-flex align-items-center gap-2 position-relative px-2 py-1 border rounded"
-                           asp-controller="Cart" asp-action="Index">
-                            <span class="position-relative">
-                                Cart
-                                <span class="mp-cart-count">@(ViewBag.CartCount ?? 0)</span>
-                            </span>
-                        </a>
-                    </div>
+                            <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Sign Out</button>
+                            </form>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="col"></div>
+                        <div class="col-auto d-flex align-items-center gap-2">
+                            <a class="btn btn-outline-secondary btn-sm" asp-controller="Account" asp-action="Login">Sign In</a>
+                            <a class="btn mp-btn-buy btn-sm" asp-controller="Account" asp-action="Register">Sign Up</a>
+                        </div>
+                    }
                 </div>
             </div>
         </div>
 
-        @if (categories.Count > 0)
+        @if (isSignedIn && categories.Count > 0)
         {
             <div class="fk-cat-strip">
                 <div class="container">
@@ -119,50 +139,56 @@
         </div>
     </main>
 
-    <!-- Customer Account Modal -->
-    <div class="modal fade" id="buyerLoginModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow">
-                <div class="modal-header">
-                    <div>
-                        <h5 class="modal-title fw-bold">Customer Account</h5>
-                        <div class="small text-muted">Save your Indian delivery details for faster checkout &amp; order tracking</div>
+    @if (isSignedIn)
+    {
+        <!-- Customer Account Delivery Profile Modal -->
+        <div class="modal fade" id="buyerLoginModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow">
+                    <div class="modal-header">
+                        <div>
+                            <h5 class="modal-title fw-bold">My Delivery Profile</h5>
+                            <div class="small text-muted">Signed in as @customer.Email</div>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body p-4">
-                    <form asp-controller="Home" asp-action="SetCustomerProfile" method="post">
-                        <input type="hidden" name="returnUrl" value="@returnUrl" />
-                        <div class="mb-2">
-                            <label class="form-label small fw-semibold">Full Name</label>
-                            <input type="text" name="name" value="@customer.Name" class="form-control" placeholder="e.g., Ayush Kumar" />
-                        </div>
-                        <div class="mb-2">
-                            <label class="form-label small fw-semibold">Email Address</label>
-                            <input type="email" name="email" value="@customer.Email" class="form-control" placeholder="Leave blank to sign out" />
-                        </div>
-                        <div class="row g-2 mb-3">
-                            <div class="col-6">
-                                <label class="form-label small fw-semibold">Mobile (+91)</label>
-                                <input type="tel" name="phoneNumber" value="@customer.PhoneNumber" class="form-control" placeholder="10-digit mobile" />
+                    <div class="modal-body p-4">
+                        <form asp-controller="Account" asp-action="UpdateProfile" method="post">
+                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                            <div class="mb-2">
+                                <label class="form-label small fw-semibold">Full Name</label>
+                                <input type="text" name="fullName" value="@customer.Name" class="form-control" required />
                             </div>
-                            <div class="col-6">
-                                <label class="form-label small fw-semibold">PIN Code</label>
-                                <input type="text" name="pincode" value="@customer.Pincode" class="form-control" placeholder="e.g., 144411" />
+                            <div class="mb-2">
+                                <label class="form-label small fw-semibold">Email Address</label>
+                                <input type="email" value="@customer.Email" class="form-control bg-light" readonly />
                             </div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label small fw-semibold">State</label>
-                            <input type="text" name="state" value="@customer.State" class="form-control" placeholder="e.g., Punjab, Delhi, Maharashtra" />
-                        </div>
-                        <div class="d-grid">
-                            <button type="submit" class="btn mp-btn-buy py-2">Save Details</button>
-                        </div>
-                    </form>
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label class="form-label small fw-semibold">Mobile (+91)</label>
+                                    <input type="tel" name="phoneNumber" value="@customer.PhoneNumber" class="form-control" placeholder="10-digit mobile" />
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small fw-semibold">PIN Code</label>
+                                    <input type="text" name="pincode" value="@customer.Pincode" class="form-control" placeholder="e.g., 144411" />
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold">State</label>
+                                <input type="text" name="state" value="@customer.State" class="form-control" placeholder="e.g., Punjab, Delhi, Maharashtra" />
+                            </div>
+                            <div class="d-grid mb-2">
+                                <button type="submit" class="btn mp-btn-buy py-2">Save Delivery Details</button>
+                            </div>
+                        </form>
+                        <form asp-controller="Account" asp-action="Logout" method="post" class="d-grid">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Sign Out</button>
+                        </form>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
+    }
 
     <footer class="mp-footer py-4 mt-5">
         <div class="container">

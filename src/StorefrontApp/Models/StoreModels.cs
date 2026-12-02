@@ -149,12 +149,64 @@ public class CustomerSessionProfile
     public bool IsSignedIn => !string.IsNullOrWhiteSpace(Email);
 }
 
+public class BuyerUser
+{
+    public string Id { get; set; } = $"USR-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+    public string FullName { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string PasswordHash { get; set; } = string.Empty;
+    public string PhoneNumber { get; set; } = string.Empty;
+    public string State { get; set; } = string.Empty;
+    public string Pincode { get; set; } = string.Empty;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? LastLoginAtUtc { get; set; }
+}
+
+public class BuyerLoginInput
+{
+    [Required, EmailAddress, StringLength(120)]
+    public string Email { get; set; } = string.Empty;
+
+    [Required, DataType(DataType.Password), StringLength(100, MinimumLength = 6)]
+    public string Password { get; set; } = string.Empty;
+
+    public bool RememberMe { get; set; } = true;
+    public string? ReturnUrl { get; set; }
+}
+
+public class BuyerRegisterInput
+{
+    [Required, StringLength(80, MinimumLength = 2)]
+    public string FullName { get; set; } = string.Empty;
+
+    [Required, EmailAddress, StringLength(120)]
+    public string Email { get; set; } = string.Empty;
+
+    [Required, DataType(DataType.Password), StringLength(100, MinimumLength = 6)]
+    public string Password { get; set; } = string.Empty;
+
+    [Required, DataType(DataType.Password), Compare(nameof(Password), ErrorMessage = "Passwords do not match.")]
+    public string ConfirmPassword { get; set; } = string.Empty;
+
+    [StringLength(20)]
+    public string PhoneNumber { get; set; } = string.Empty;
+
+    [StringLength(60)]
+    public string State { get; set; } = string.Empty;
+
+    [StringLength(10)]
+    public string Pincode { get; set; } = string.Empty;
+
+    public string? ReturnUrl { get; set; }
+}
+
 public class StoreDatabase
 {
     public List<Product> Products { get; set; } = new();
     public List<Order> Orders { get; set; } = new();
     public List<Review> Reviews { get; set; } = new();
     public List<CustomerNotification> Notifications { get; set; } = new();
+    public List<BuyerUser> Users { get; set; } = new();
     public DateTime? LastLiveCatalogSyncUtc { get; set; }
     public string? LastLiveCatalogSource { get; set; }
 }

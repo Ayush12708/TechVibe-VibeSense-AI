@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 
 namespace AdminSentimentApp.Models;
@@ -234,12 +235,57 @@ public class SellerAdvisorMessage
     public DateTime AskedAtUtc { get; set; } = DateTime.UtcNow;
 }
 
+public class AdminUser
+{
+    public string Id { get; set; } = $"ADM-{Guid.NewGuid().ToString("N")[..8].ToUpperInvariant()}";
+    public string FullName { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string StoreName { get; set; } = "TechVibe India";
+    public string Role { get; set; } = "Seller Admin";
+    public string PasswordHash { get; set; } = string.Empty;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime? LastLoginAtUtc { get; set; }
+}
+
+public class AdminLoginInput
+{
+    [Required, EmailAddress, StringLength(120)]
+    public string Email { get; set; } = string.Empty;
+
+    [Required, DataType(DataType.Password), StringLength(100, MinimumLength = 6)]
+    public string Password { get; set; } = string.Empty;
+
+    public bool RememberMe { get; set; } = true;
+    public string? ReturnUrl { get; set; }
+}
+
+public class AdminRegisterInput
+{
+    [Required, StringLength(80, MinimumLength = 2)]
+    public string FullName { get; set; } = string.Empty;
+
+    [Required, StringLength(80, MinimumLength = 2)]
+    public string StoreName { get; set; } = "TechVibe India";
+
+    [Required, EmailAddress, StringLength(120)]
+    public string Email { get; set; } = string.Empty;
+
+    [Required, DataType(DataType.Password), StringLength(100, MinimumLength = 6)]
+    public string Password { get; set; } = string.Empty;
+
+    [Required, DataType(DataType.Password), Compare(nameof(Password), ErrorMessage = "Passwords do not match.")]
+    public string ConfirmPassword { get; set; } = string.Empty;
+
+    public string? ReturnUrl { get; set; }
+}
+
 public class AdminDatabase
 {
     public List<SentimentAnalysisRecord> Analyses { get; set; } = new();
     public List<SellerFeedbackItem> SellerFeedbackItems { get; set; } = new();
     public List<CustomerDispatchLog> CustomerOutbox { get; set; } = new();
     public List<SyncActivityLog> SyncLogs { get; set; } = new();
+    public List<AdminUser> Users { get; set; } = new();
     public ExecutiveReport? LatestExecutiveReport { get; set; }
     public SellerAdvisorMessage? LatestAdvisorMessage { get; set; }
     public AnalyzerSettings? SavedSettings { get; set; }

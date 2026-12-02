@@ -8,3 +8,5 @@ src/*/Data/*.tmp
 .DS_Store
 .tools/
 .local/
+.aspnet/
+*.zip

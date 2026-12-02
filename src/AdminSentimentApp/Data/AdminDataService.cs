@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AdminSentimentApp.Models;
+using AdminSentimentApp.Services;
 
 namespace AdminSentimentApp.Data;
 
@@ -426,4 +427,86 @@ public class AdminDataService
             _lock.Release();
         }
     }
+
+    public async Task<bool> HasAnyAdminAsync()
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            _db.Users ??= new List<AdminUser>();
+            return _db.Users.Count > 0;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task<(bool Ok, string? Error, AdminUser? User)> RegisterAdminAsync(AdminRegisterInput input)
+    {
+        var email = input.Email.Trim().ToLowerInvariant();
+        await _lock.WaitAsync();
+        try
+        {
+            _db.Users ??= new List<AdminUser>();
+            if (_db.Users.Any(u => u.Email.Equals(email, StringComparison.OrdinalIgnoreCase)))
+            {
+                return (false, "An admin account with this email already exists. Please sign in instead.", null);
+            }
+
+            var user = new AdminUser
+            {
+                FullName = input.FullName.Trim(),
+                StoreName = string.IsNullOrWhiteSpace(input.StoreName) ? "TechVibe India" : input.StoreName.Trim(),
+                Email = email,
+                Role = "Seller Admin",
+                PasswordHash = PasswordHasher.Hash(input.Password),
+                CreatedAtUtc = DateTime.UtcNow,
+                LastLoginAtUtc = DateTime.UtcNow
+            };
+
+            _db.Users.Add(user);
+            PersistSync();
+            return (true, null, CloneAdmin(user));
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task<(bool Ok, AdminUser? User)> AuthenticateAdminAsync(string email, string password)
+    {
+        var normalized = email.Trim().ToLowerInvariant();
+        await _lock.WaitAsync();
+        try
+        {
+            _db.Users ??= new List<AdminUser>();
+            var user = _db.Users.FirstOrDefault(u => u.Email.Equals(normalized, StringComparison.OrdinalIgnoreCase));
+            if (user is null || !PasswordHasher.Verify(password, user.PasswordHash))
+            {
+                return (false, null);
+            }
+
+            user.LastLoginAtUtc = DateTime.UtcNow;
+            PersistSync();
+            return (true, CloneAdmin(user));
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    private static AdminUser CloneAdmin(AdminUser u) => new()
+    {
+        Id = u.Id,
+        FullName = u.FullName,
+        Email = u.Email,
+        StoreName = u.StoreName,
+        Role = u.Role,
+        PasswordHash = string.Empty,
+        CreatedAtUtc = u.CreatedAtUtc,
+        LastLoginAtUtc = u.LastLoginAtUtc
+    };
 }

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using StorefrontApp.Models;
+using StorefrontApp.Services;
 
 namespace StorefrontApp.Data;
 
@@ -550,6 +551,115 @@ public class StoreDataService
             _lock.Release();
         }
     }
+
+    public async Task<(bool Ok, string? Error, BuyerUser? User)> RegisterUserAsync(BuyerRegisterInput input)
+    {
+        var email = input.Email.Trim().ToLowerInvariant();
+        await _lock.WaitAsync();
+        try
+        {
+            _db.Users ??= new List<BuyerUser>();
+            if (_db.Users.Any(u => u.Email.Equals(email, StringComparison.OrdinalIgnoreCase)))
+            {
+                return (false, "An account with this email already exists. Please sign in instead.", null);
+            }
+
+            var user = new BuyerUser
+            {
+                FullName = input.FullName.Trim(),
+                Email = email,
+                PasswordHash = PasswordHasher.Hash(input.Password),
+                PhoneNumber = input.PhoneNumber?.Trim() ?? string.Empty,
+                State = input.State?.Trim() ?? string.Empty,
+                Pincode = input.Pincode?.Trim() ?? string.Empty,
+                CreatedAtUtc = DateTime.UtcNow,
+                LastLoginAtUtc = DateTime.UtcNow
+            };
+
+            _db.Users.Add(user);
+            PersistSync();
+            return (true, null, CloneUser(user));
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task<(bool Ok, BuyerUser? User)> AuthenticateUserAsync(string email, string password)
+    {
+        var normalized = email.Trim().ToLowerInvariant();
+        await _lock.WaitAsync();
+        try
+        {
+            _db.Users ??= new List<BuyerUser>();
+            var user = _db.Users.FirstOrDefault(u => u.Email.Equals(normalized, StringComparison.OrdinalIgnoreCase));
+            if (user is null || !PasswordHasher.Verify(password, user.PasswordHash))
+            {
+                return (false, null);
+            }
+
+            user.LastLoginAtUtc = DateTime.UtcNow;
+            PersistSync();
+            return (true, CloneUser(user));
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task<BuyerUser?> GetUserByEmailAsync(string email)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return null;
+        await _lock.WaitAsync();
+        try
+        {
+            _db.Users ??= new List<BuyerUser>();
+            var user = _db.Users.FirstOrDefault(u => u.Email.Equals(email.Trim(), StringComparison.OrdinalIgnoreCase));
+            return user is null ? null : CloneUser(user);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task<BuyerUser?> UpdateUserProfileAsync(string email, string fullName, string? phoneNumber, string? state, string? pincode)
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            _db.Users ??= new List<BuyerUser>();
+            var user = _db.Users.FirstOrDefault(u => u.Email.Equals(email.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (user is null) return null;
+
+            if (!string.IsNullOrWhiteSpace(fullName))
+                user.FullName = fullName.Trim();
+            user.PhoneNumber = phoneNumber?.Trim() ?? string.Empty;
+            user.State = state?.Trim() ?? string.Empty;
+            user.Pincode = pincode?.Trim() ?? string.Empty;
+            PersistSync();
+            return CloneUser(user);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    private static BuyerUser CloneUser(BuyerUser u) => new()
+    {
+        Id = u.Id,
+        FullName = u.FullName,
+        Email = u.Email,
+        PasswordHash = string.Empty,
+        PhoneNumber = u.PhoneNumber,
+        State = u.State,
+        Pincode = u.Pincode,
+        CreatedAtUtc = u.CreatedAtUtc,
+        LastLoginAtUtc = u.LastLoginAtUtc
+    };
 
     private static string GuessGlyph(string category)
     {

@@ -20,7 +20,7 @@ services:
     plan: free
     dockerfilePath: ./Dockerfile.admin
     dockerContext: .
-    healthCheckPath: /
+    healthCheckPath: /health
     envVars:
       - key: PORT
         value: "10000"

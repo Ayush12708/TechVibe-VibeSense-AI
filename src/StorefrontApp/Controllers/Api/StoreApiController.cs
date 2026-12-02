@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using StorefrontApp.Data;
 using StorefrontApp.Models;
@@ -5,6 +6,7 @@ using StorefrontApp.Services;
 
 namespace StorefrontApp.Controllers.Api;
 
+[AllowAnonymous]
 [ApiController]
 [Route("api/store")]
 public class StoreApiController : ControllerBase

@@ -15,17 +15,20 @@ public class OrdersController : Controller
 
     public async Task<IActionResult> Index(string? email)
     {
-        var orders = await _store.GetOrdersAsync(email);
-        var notifications = await _store.GetNotificationsAsync(email);
+        var customer = await HttpContext.ResolveCustomerProfileAsync(_store);
+        var effectiveEmail = !string.IsNullOrWhiteSpace(customer.Email) ? customer.Email : email;
+
+        var orders = await _store.GetOrdersAsync(effectiveEmail);
+        var notifications = await _store.GetNotificationsAsync(effectiveEmail);
         var reviews = await _store.GetReviewsAsync();
-        if (!string.IsNullOrWhiteSpace(email))
+        if (!string.IsNullOrWhiteSpace(effectiveEmail))
         {
-            reviews = reviews.Where(r => r.CustomerEmail.Equals(email.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+            reviews = reviews.Where(r => r.CustomerEmail.Equals(effectiveEmail.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
         }
 
         var vm = new OrdersInboxViewModel
         {
-            FilterEmail = email,
+            FilterEmail = effectiveEmail,
             Orders = orders,
             Notifications = notifications,
             Reviews = reviews,
