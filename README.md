@@ -1,6 +1,6 @@
 # TechVibe & VibeSense AI — E-Commerce Storefront & Gemini Sentiment Analyzer (ASP.NET Core 10 MVC)
 
-> **Live Buyer Website (TechVibe):** https://somebody-advisor-orientation-demo.trycloudflare.com  
+> **Live Buyer Website (TechVibe):** https://simpsons-replica-thehun-gain.trycloudflare.com  
 > *(Powered by local ASP.NET Core 10 Kestrel + Cloudflare Quick Tunnel via `./deploy-live-24h.sh`; when running locally, Buyer Storefront is at `http://localhost:5101` and Admin Portal is at `http://localhost:5102`.)*
 
 A full-fledged, two-website **ASP.NET Core 10 MVC** solution where:
