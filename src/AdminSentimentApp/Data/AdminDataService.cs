@@ -451,13 +451,13 @@ public class AdminDataService
         }
     }
 
-    private const string DefaultAdminPasswordHash = "100000.GMqwuJ9Gzgx2tVzualYDMg==.J7Ri7EiHBFOjMy710YpkK68STTmbbHRHZFu1Yc6/M2s=";
+    private const string DefaultAdminPasswordHash = "100000.ECw6Xjc4KTAmhOu681BFYw==.z6fpFpg1CHEnodZdUkqByQwKwOtQMHSpM2FbZgaFsqM=";
 
     private (string Email, string Name, string StoreName, string PasswordHash, string? PlainOverride) GetConfiguredAdminSpec()
     {
         var email = (Environment.GetEnvironmentVariable("ADMIN_EMAIL")
             ?? _config["AdminAuth:Email"]
-            ?? "admin@vibesense.ai").Trim().ToLowerInvariant();
+            ?? "kumarayush12708@gmail.com").Trim().ToLowerInvariant();
         var name = (Environment.GetEnvironmentVariable("ADMIN_NAME")
             ?? _config["AdminAuth:Name"]
             ?? "Ayush Kumar").Trim();
