@@ -133,7 +133,7 @@ public class AccountController : Controller
             new AuthenticationProperties
             {
                 IsPersistent = rememberMe,
-                ExpiresUtc = DateTimeOffset.UtcNow.AddDays(7)
+                ExpiresUtc = DateTimeOffset.UtcNow.AddDays(30)
             });
 
         HttpContext.Session.SaveCustomerProfile(new CustomerSessionProfile

@@ -7,6 +7,7 @@ namespace StorefrontApp.Data;
 public class StoreDataService
 {
     private readonly string _filePath;
+    private readonly PostgresJsonStore _pg;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private readonly JsonSerializerOptions _jsonOptions = new()
     {
@@ -23,6 +24,10 @@ public class StoreDataService
             ? Path.Combine(env.ContentRootPath, "Data", "storefront-db.json")
             : configured;
 
+        var dbUrl = Environment.GetEnvironmentVariable("DATABASE_URL")
+            ?? config["ConnectionStrings:DefaultConnection"];
+        _pg = new PostgresJsonStore(dbUrl, "techvibe_storefront");
+
         var dir = Path.GetDirectoryName(_filePath);
         if (!string.IsNullOrWhiteSpace(dir))
         {
@@ -34,6 +39,18 @@ public class StoreDataService
 
     private void LoadOrInit()
     {
+        var pgJson = _pg.LoadJson();
+        if (!string.IsNullOrWhiteSpace(pgJson))
+        {
+            var loadedPg = JsonSerializer.Deserialize<StoreDatabase>(pgJson, _jsonOptions);
+            if (loadedPg is not null)
+            {
+                _db = loadedPg;
+                WriteLocalAtomic(pgJson);
+                return;
+            }
+        }
+
         if (File.Exists(_filePath))
         {
             var json = File.ReadAllText(_filePath);
@@ -41,6 +58,7 @@ public class StoreDataService
             if (loaded is not null)
             {
                 _db = loaded;
+                if (_pg.IsEnabled) _pg.SaveJson(json);
                 return;
             }
         }
@@ -49,12 +67,18 @@ public class StoreDataService
         PersistSync();
     }
 
-    private void PersistSync()
+    private void WriteLocalAtomic(string json)
     {
         var tmp = _filePath + ".tmp";
-        var json = JsonSerializer.Serialize(_db, _jsonOptions);
         File.WriteAllText(tmp, json);
         File.Move(tmp, _filePath, overwrite: true);
+    }
+
+    private void PersistSync()
+    {
+        var json = JsonSerializer.Serialize(_db, _jsonOptions);
+        WriteLocalAtomic(json);
+        _pg.SaveJson(json);
     }
 
     public async Task<(DateTime? LastSyncUtc, string? Source)> GetSyncMetadataAsync()

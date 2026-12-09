@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using AdminSentimentApp.Models;
 using AdminSentimentApp.Services;
@@ -8,6 +10,7 @@ public class AdminDataService
 {
     private readonly string _filePath;
     private readonly IConfiguration _config;
+    private readonly PostgresJsonStore _pg;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private readonly JsonSerializerOptions _jsonOptions = new()
     {
@@ -25,6 +28,10 @@ public class AdminDataService
             ? Path.Combine(env.ContentRootPath, "Data", "sentiment-db.json")
             : configured;
 
+        var dbUrl = Environment.GetEnvironmentVariable("DATABASE_URL")
+            ?? config["ConnectionStrings:DefaultConnection"];
+        _pg = new PostgresJsonStore(dbUrl, "vibesense_admin");
+
         var dir = Path.GetDirectoryName(_filePath);
         if (!string.IsNullOrWhiteSpace(dir))
         {
@@ -36,7 +43,16 @@ public class AdminDataService
 
     private void LoadOrInit()
     {
-        if (File.Exists(_filePath))
+        var pgJson = _pg.LoadJson();
+        if (!string.IsNullOrWhiteSpace(pgJson))
+        {
+            var loadedPg = JsonSerializer.Deserialize<AdminDatabase>(pgJson, _jsonOptions);
+            if (loadedPg is not null)
+            {
+                _db = loadedPg;
+            }
+        }
+        else if (File.Exists(_filePath))
         {
             var json = File.ReadAllText(_filePath);
             var loaded = JsonSerializer.Deserialize<AdminDatabase>(json, _jsonOptions);
@@ -47,6 +63,7 @@ public class AdminDataService
         }
 
         _db.SavedSettings ??= BuildDefaultSettingsFromConfig();
+        EnsureSingleAdminUser();
         var envGemini = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
         if (!string.IsNullOrWhiteSpace(envGemini) && string.IsNullOrWhiteSpace(_db.SavedSettings.GeminiApiKey))
         {
@@ -103,12 +120,18 @@ public class AdminDataService
         return $"{scheme}{trimmed}";
     }
 
-    private void PersistSync()
+    private void WriteLocalAtomic(string json)
     {
         var tmp = _filePath + ".tmp";
-        var json = JsonSerializer.Serialize(_db, _jsonOptions);
         File.WriteAllText(tmp, json);
         File.Move(tmp, _filePath, overwrite: true);
+    }
+
+    private void PersistSync()
+    {
+        var json = JsonSerializer.Serialize(_db, _jsonOptions);
+        WriteLocalAtomic(json);
+        _pg.SaveJson(json);
     }
 
     public async Task<AnalyzerSettings> GetSettingsAsync()
@@ -428,66 +451,74 @@ public class AdminDataService
         }
     }
 
-    public async Task<bool> HasAnyAdminAsync()
+    private const string DefaultAdminPasswordHash = "100000.GMqwuJ9Gzgx2tVzualYDMg==.J7Ri7EiHBFOjMy710YpkK68STTmbbHRHZFu1Yc6/M2s=";
+
+    private (string Email, string Name, string StoreName, string PasswordHash, string? PlainOverride) GetConfiguredAdminSpec()
     {
-        await _lock.WaitAsync();
-        try
-        {
-            _db.Users ??= new List<AdminUser>();
-            return _db.Users.Count > 0;
-        }
-        finally
-        {
-            _lock.Release();
-        }
+        var email = (Environment.GetEnvironmentVariable("ADMIN_EMAIL")
+            ?? _config["AdminAuth:Email"]
+            ?? "admin@vibesense.ai").Trim().ToLowerInvariant();
+        var name = (Environment.GetEnvironmentVariable("ADMIN_NAME")
+            ?? _config["AdminAuth:Name"]
+            ?? "Ayush Kumar").Trim();
+        var storeName = (Environment.GetEnvironmentVariable("ADMIN_STORE_NAME")
+            ?? _config["AdminAuth:StoreName"]
+            ?? "TechVibe India").Trim();
+        var plainOverride = Environment.GetEnvironmentVariable("ADMIN_PASSWORD");
+        var hash = _config["AdminAuth:PasswordHash"];
+        if (string.IsNullOrWhiteSpace(hash)) hash = DefaultAdminPasswordHash;
+        return (email, name, storeName, hash, string.IsNullOrWhiteSpace(plainOverride) ? null : plainOverride.Trim());
     }
 
-    public async Task<(bool Ok, string? Error, AdminUser? User)> RegisterAdminAsync(AdminRegisterInput input)
+    private void EnsureSingleAdminUser()
     {
-        var email = input.Email.Trim().ToLowerInvariant();
-        await _lock.WaitAsync();
-        try
+        var spec = GetConfiguredAdminSpec();
+        var existing = _db.Users?.FirstOrDefault(u => u.Email.Equals(spec.Email, StringComparison.OrdinalIgnoreCase));
+        var admin = new AdminUser
         {
-            _db.Users ??= new List<AdminUser>();
-            if (_db.Users.Any(u => u.Email.Equals(email, StringComparison.OrdinalIgnoreCase)))
-            {
-                return (false, "An admin account with this email already exists. Please sign in instead.", null);
-            }
-
-            var user = new AdminUser
-            {
-                FullName = input.FullName.Trim(),
-                StoreName = string.IsNullOrWhiteSpace(input.StoreName) ? "TechVibe India" : input.StoreName.Trim(),
-                Email = email,
-                Role = "Seller Admin",
-                PasswordHash = PasswordHasher.Hash(input.Password),
-                CreatedAtUtc = DateTime.UtcNow,
-                LastLoginAtUtc = DateTime.UtcNow
-            };
-
-            _db.Users.Add(user);
-            PersistSync();
-            return (true, null, CloneAdmin(user));
-        }
-        finally
-        {
-            _lock.Release();
-        }
+            Id = existing?.Id ?? "ADM-OWNER",
+            FullName = spec.Name,
+            Email = spec.Email,
+            StoreName = spec.StoreName,
+            Role = "Seller Admin",
+            PasswordHash = string.IsNullOrWhiteSpace(spec.PlainOverride) ? spec.PasswordHash : PasswordHasher.Hash(spec.PlainOverride),
+            CreatedAtUtc = existing?.CreatedAtUtc ?? DateTime.UtcNow,
+            LastLoginAtUtc = existing?.LastLoginAtUtc
+        };
+        _db.Users = new List<AdminUser> { admin };
     }
 
     public async Task<(bool Ok, AdminUser? User)> AuthenticateAdminAsync(string email, string password)
     {
         var normalized = email.Trim().ToLowerInvariant();
+        var spec = GetConfiguredAdminSpec();
+        if (!normalized.Equals(spec.Email, StringComparison.OrdinalIgnoreCase))
+        {
+            return (false, null);
+        }
+
+        bool passwordOk;
+        if (!string.IsNullOrEmpty(spec.PlainOverride))
+        {
+            var a = Encoding.UTF8.GetBytes(password);
+            var b = Encoding.UTF8.GetBytes(spec.PlainOverride);
+            passwordOk = a.Length == b.Length && CryptographicOperations.FixedTimeEquals(a, b);
+        }
+        else
+        {
+            passwordOk = PasswordHasher.Verify(password, spec.PasswordHash);
+        }
+
+        if (!passwordOk)
+        {
+            return (false, null);
+        }
+
         await _lock.WaitAsync();
         try
         {
-            _db.Users ??= new List<AdminUser>();
-            var user = _db.Users.FirstOrDefault(u => u.Email.Equals(normalized, StringComparison.OrdinalIgnoreCase));
-            if (user is null || !PasswordHasher.Verify(password, user.PasswordHash))
-            {
-                return (false, null);
-            }
-
+            EnsureSingleAdminUser();
+            var user = _db.Users[0];
             user.LastLoginAtUtc = DateTime.UtcNow;
             PersistSync();
             return (true, CloneAdmin(user));

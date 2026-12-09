@@ -42,7 +42,7 @@ public class AccountController : Controller
         var (ok, user) = await _db.AuthenticateAdminAsync(input.Email, input.Password);
         if (!ok || user is null)
         {
-            ModelState.AddModelError(string.Empty, "Invalid seller email or password.");
+            ModelState.AddModelError(string.Empty, "Invalid admin credentials. Only the authorized Admin account can sign in.");
             return View(input);
         }
 
@@ -53,36 +53,10 @@ public class AccountController : Controller
 
     [AllowAnonymous]
     [HttpGet]
-    public IActionResult Register(string? returnUrl = null)
+    public IActionResult Register()
     {
-        if (User.Identity?.IsAuthenticated == true)
-        {
-            return RedirectToLocal(returnUrl);
-        }
-
-        return View(new AdminRegisterInput { ReturnUrl = returnUrl });
-    }
-
-    [AllowAnonymous]
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Register(AdminRegisterInput input)
-    {
-        if (!ModelState.IsValid)
-        {
-            return View(input);
-        }
-
-        var (ok, error, user) = await _db.RegisterAdminAsync(input);
-        if (!ok || user is null)
-        {
-            ModelState.AddModelError(string.Empty, error ?? "Could not create seller account.");
-            return View(input);
-        }
-
-        await SignInAdminAsync(user, rememberMe: true);
-        TempData["Success"] = $"Seller account created! Welcome to VibeSense AI, {user.FullName}.";
-        return RedirectToLocal(input.ReturnUrl);
+        TempData["Error"] = "Admin sign up is disabled. Only the configured Admin account can access VibeSense AI.";
+        return RedirectToAction(nameof(Login));
     }
 
     [HttpPost]
@@ -113,7 +87,7 @@ public class AccountController : Controller
             new AuthenticationProperties
             {
                 IsPersistent = rememberMe,
-                ExpiresUtc = DateTimeOffset.UtcNow.AddDays(7)
+                ExpiresUtc = DateTimeOffset.UtcNow.AddDays(30)
             });
     }
 

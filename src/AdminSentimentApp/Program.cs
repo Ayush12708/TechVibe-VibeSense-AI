@@ -5,6 +5,10 @@ using Microsoft.AspNetCore.Authorization;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var authSecret = Environment.GetEnvironmentVariable("AUTH_COOKIE_SECRET")
+    ?? builder.Configuration["StoreIntegration:SharedApiKey"]
+    ?? "techvibe-vibesense-shared-2026";
+
 builder.Services.AddControllersWithViews();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -12,10 +16,12 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Cookie.Name = ".VibeSense.Auth";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.MaxAge = TimeSpan.FromDays(30);
         options.LoginPath = "/Account/Login";
         options.AccessDeniedPath = "/Account/Login";
-        options.ExpireTimeSpan = TimeSpan.FromDays(7);
+        options.ExpireTimeSpan = TimeSpan.FromDays(30);
         options.SlidingExpiration = true;
+        options.TicketDataFormat = new StableCookieTicketDataFormat(authSecret, "AdminAuthCookie");
     });
 builder.Services.AddAuthorization(options =>
 {

@@ -1,6 +1,6 @@
 @model AdminLoginInput
 @{
-    ViewData["Title"] = "Seller & Admin Sign In";
+    ViewData["Title"] = "Admin Sign In";
 }
 
 <div class="row justify-content-center w-100">
@@ -11,7 +11,7 @@
                     <span class="admin-badge-logo">VS</span>
                     <div>
                         <h1 class="h4 fw-bold mb-0 text-dark">VibeSense <span class="text-primary">AI</span></h1>
-                        <div class="small text-muted">Seller &amp; Admin Portal Sign In</div>
+                        <div class="small text-muted">Authorized Admin Portal Sign In</div>
                     </div>
                 </div>
 
@@ -24,33 +24,30 @@
                     <input type="hidden" asp-for="ReturnUrl" />
 
                     <div class="mb-3">
-                        <label asp-for="Email" class="form-label small fw-semibold text-dark">Seller Email</label>
-                        <input asp-for="Email" class="form-control" autocomplete="email" placeholder="seller@company.com" autofocus />
+                        <label asp-for="Email" class="form-label small fw-semibold text-dark">Admin Email</label>
+                        <input asp-for="Email" class="form-control" autocomplete="email" placeholder="admin@vibesense.ai" autofocus />
                         <span asp-validation-for="Email" class="text-danger small"></span>
                     </div>
 
                     <div class="mb-3">
                         <label asp-for="Password" class="form-label small fw-semibold text-dark">Password</label>
-                        <input asp-for="Password" class="form-control" autocomplete="current-password" placeholder="Enter your password" />
+                        <input asp-for="Password" class="form-control" autocomplete="current-password" placeholder="Enter admin password" />
                         <span asp-validation-for="Password" class="text-danger small"></span>
                     </div>
 
                     <div class="form-check mb-4">
                         <input asp-for="RememberMe" class="form-check-input" />
-                        <label asp-for="RememberMe" class="form-check-label small text-muted">Keep me signed in for 7 days</label>
+                        <label asp-for="RememberMe" class="form-check-label small text-muted">Keep me signed in for 30 days</label>
                     </div>
 
                     <div class="d-grid mb-3">
-                        <button type="submit" class="btn btn-primary py-2 fw-semibold">Sign In to Studio</button>
+                        <button type="submit" class="btn btn-primary py-2 fw-semibold">Sign In as Admin</button>
                     </div>
                 </form>
 
                 <hr class="my-3" />
                 <div class="text-center small text-muted">
-                    Need a seller account?
-                    <a asp-controller="Account" asp-action="Register" asp-route-returnUrl="@Model.ReturnUrl" class="fw-semibold text-decoration-none">
-                        Create Admin Account
-                    </a>
+                    Restricted to the single Store Admin account (public registration disabled).
                 </div>
             </div>
         </div>
